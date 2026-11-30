@@ -165,7 +165,7 @@
     - feature: EO::Loot::Hooks.lists and .setup, what ;eloot sets up before it loots: the treasure flags off,
       Lich's READY and STOW lists read, the overflow and appraisal bags, the skinning sheaths and weapons. eloot
       calls it now. libeo runs it once when it loads, for a character with eloot settings; a pass built by
-      EO::Loot.build runs it again when Lich's lists are unread or name what is no longer worn (Hooks.stale?),
+      EO::Loot.build runs it again when Lich's lists are unread or name what is no longer worn (their checked? and valid?),
       and looks for the disks as each pass starts (EO::Loot::Pass ready:)
     - bugfix: EO::Hands.store counts a put the game did not refuse as stored once the item has left the hand or
       the floor it was on (EO::Hands.on_floor?), whatever the container says, even into a disk, whose contents
@@ -383,7 +383,7 @@
     - EO::Herbs::Doses: a bundle's count is kept under the bundle's id when herbs are
       combined into it
   v0.29.0 (2026-11-13)
-    - Nothing is tried without limit any more. EO.stand and EO.kneel are new, five tries
+    - Standing and kneeling are not tried without limit any more. EO.stand and EO.kneel are new, five tries
       each, and stand in for every "until standing" and "until kneeling" (Cleanse,
       Guild::Forage, Guild::Heirloom, Guild::Rescue, Skinning). Skinning casts 604 three
       times at most; Cleanse::Recovery float_back and clench try ten times

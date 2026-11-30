@@ -13,7 +13,7 @@ module EO
   # refusal.
   #
   # @param command [String]
-  # @param regex [Regexp] what ends the answer
+  # @param regex [Regexp] the line the answer starts at; it runs from there to the next prompt
   # @param silent [Boolean, nil] hide the answer from the client
   # @param quiet [Boolean] hide the command from the client
   # @param timeout [Numeric, nil] seconds to wait for the answer, nil for Lich's default
