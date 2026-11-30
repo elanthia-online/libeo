@@ -106,6 +106,12 @@ explicit per-consumer schema. A peer first obtains a short-lived receiver ticket
 and then submits the same request. Reusing a request ID is an idempotent retry;
 changing its arguments is rejected.
 
+A grant keeps at most `capacity` receipts (32 unless set, 1,024 at most). A
+request that expired before the owner took it gives up its place to a new one.
+A request that ran keeps its receipt, so that its ID sent again is never run a
+second time: a grant that has run `capacity` requests answers
+`grant_capacity`, and the owner replaces it with a new grant.
+
 Transport workers only validate and reserve requests. The owning script takes
 work with `next_request(owner_tick:)`, performs its own local policy checks, and
 settles the receipt after the action. Logical outcome and cleanup completion

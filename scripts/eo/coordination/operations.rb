@@ -186,7 +186,10 @@ module EO
         # @param control_token [String] credential separate from read/discovery tokens
         # @param operations [Hash] operation => {required: [], optional: []}
         # @param enabled [Boolean] false keeps the grant completely inert
-        # @param capacity [Integer] maximum retained request receipts
+        # @param capacity [Integer] maximum retained request receipts: live
+        #   requests and those that ran. A request that expired unused makes
+        #   way for a new one; one that ran is kept, so a grant that has run
+        #   this many requests accepts no more
         # @param ticket_seconds [Numeric] receiver-local issuance-to-use allowance
         # @param clock [#call, nil] receiver-local monotonic seconds
         def initialize(session:, peer:, control_token:, operations:, enabled: false,
@@ -417,6 +420,7 @@ module EO
             expire_entry(entry)
             return success(ticket(entry))
           end
+          evict_expired_locked if @entries.size >= @capacity
           return failure('grant_capacity') if @entries.size >= @capacity
 
           entry = {
@@ -455,6 +459,16 @@ module EO
 
         def expire_locked
           @entries.each_value { |entry| expire_entry(entry) }
+        end
+
+        # At capacity, the oldest request whose ticket ran out before the owner
+        # took it gives up its place. It never ran, so its id sent again is a
+        # new request, as it would have been anyway. A request that ran keeps
+        # its receipt and its replay protection for as long as the grant lives.
+        def evict_expired_locked
+          expire_locked
+          oldest = @entries.values.select { |entry| entry[:state] == 'expired' }.min_by { |entry| entry[:deadline] }
+          @entries.delete(oldest[:request_id]) if oldest
         end
 
         def expire_entry(entry)

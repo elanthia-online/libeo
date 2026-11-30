@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.63.1')
-    EO.require('0.63.1')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.63.2')
+    EO.require('0.63.2')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.63.1
+       version: 0.63.2
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.63.2 (2026-11-30)
+    - bugfix: EO::Coordination::Operations::Grant at capacity gives the place of a request that expired before
+      the owner took it to a new one, the oldest first. Nothing was ever removed, so 32 tickets never used
+      closed a grant for good. A request that ran keeps its receipt, so its ID is never run twice: a grant
+      that has run its capacity of requests still answers grant_capacity
   v0.63.1 (2026-11-30)
     - bugfix: EO::Loot::Pass#step answers :no_room, with the item in #last, when the hands say nothing will
       take an item that was never picked up: too heavy for every bag by the inventory feed, every bag on its

@@ -190,6 +190,46 @@ RSpec.describe EO::Coordination::Operations do
     limited&.close
   end
 
+  context 'with every receipt slot taken' do
+    let(:grant) do
+      described_class::Grant.new(session: session, peer: peer, control_token: 'control-token',
+                                 operations: operations, enabled: true, capacity: 2, clock: -> { now.first })
+    end
+
+    it 'gives the place of a request that expired unused to a new one, the oldest first' do
+      client.submit(request_id: 'first', operation: 'hold')
+      now[0] += 1
+      client.submit(request_id: 'second', operation: 'hold')
+      expect(client.submit(request_id: 'third', operation: 'hold')).to eq(ok: false, error: 'grant_capacity')
+
+      now[0] += 60
+      expect(client.submit(request_id: 'third', operation: 'hold')[:payload][:state]).to eq('pending')
+      expect(client.result(request_id: 'first')).to eq(ok: false, error: 'unknown_request')
+      expect(client.result(request_id: 'second')[:payload]).to include(state: 'expired', outcome: 'cancelled')
+    end
+
+    it 'keeps the receipt of a request that ran, and refuses a new one' do
+      %w[first second].each_with_index do |id, tick|
+        client.submit(request_id: id, operation: 'hold')
+        grant.next_request(owner_tick: tick + 1)
+        grant.settle(request_id: id, owner_tick: tick + 1, outcome: :succeeded, cleanup: :not_required)
+      end
+
+      now[0] += 3600
+      expect(client.submit(request_id: 'third', operation: 'hold')).to eq(ok: false, error: 'grant_capacity')
+      expect(client.result(request_id: 'first')[:payload]).to include(state: 'settled', outcome: 'succeeded')
+    end
+
+    it 'does not run a settled request again when its id is sent again' do
+      client.submit(request_id: 'first', operation: 'hold')
+      grant.next_request(owner_tick: 1)
+      grant.settle(request_id: 'first', owner_tick: 1, outcome: :succeeded, cleanup: :not_required)
+      now[0] += 3600
+      expect(client.submit(request_id: 'first', operation: 'hold')[:payload][:state]).to eq('settled')
+      expect(grant.next_request(owner_tick: 2)).to be_nil
+    end
+  end
+
   it 'serializes simultaneous retries into one owner request' do
     grant
     replies = 12.times.map do
