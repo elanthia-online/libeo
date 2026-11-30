@@ -259,6 +259,7 @@ These recur; the script tables do not repeat the detail.
 | 80 | A box counts as in the pool once the worker takes it ("... takes your chest and says, ..."). Upstream counted it from the first answer, the one that names the total, so a confirm that got no answer still took the total off the silver report and a place in the pool count | fix | |
 | 81 | A GIVE answered "Why don't you try that again with a box in your right hand?" ends there; upstream waited three seconds, sent the confirm and waited three more | fix | |
 | 82 | A box the pool refuses for want of silver is put back in its bag, with a message, before the next box. Upstream left it in hand: every box after it was swapped out of the right hand and given with nothing in it, six seconds each, and none went in | fix | |
+| 83 | A box on its way to a disk waits for your own disk first (up to five seconds, and only when it has not arrived), then looks whether any disk has room. Upstream looked first and did not wait with every disk marked full. The wait is first here because a full disk can still take the box in place of a lighter one | rule | |
 
 The command-line dispatch is the same text apart from the settings branch (row
 61), the debug toggles (row 76) and the branch for a setup window that cannot

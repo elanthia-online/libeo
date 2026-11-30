@@ -48,8 +48,13 @@ floor = EO::Loot::Floor.new(context, hands: hands, command: command, result: res
                                      unlootable: unlootable, toss: toss)
 skin = -> { EO::Skinning::Pass.new(context, corpses: GameObj.dead.to_a, hands: hands, ensure_items: ensure_items) }
 pass = EO::Loot::Pass.new(context, floor: floor, hands: hands, corpses: -> { GameObj.dead.to_a }, skin: skin,
-                                   stance: stance, coin_hand: -> {}, return_hands: -> { hands.return_hands })
+                                   stance: stance, coin_hand: -> {}, return_hands: -> { hands.return_hands },
+                                   ready: -> { EO::Loot::Hooks.disks(context) })
 ```
+
+`ready` runs as each pass starts. `EO::Loot::Hooks.disks` sets `context.disk` and
+`context.disk_full` from the disks in the room then. Without it the context has no
+disk, and a box never goes to one, whatever `use_disk` says.
 
 Then, either `pass.run` for the whole pass, or a step at a time:
 
@@ -93,9 +98,9 @@ eloot's own are in `scripts/eloot.lic`, under the name given.
 | `ensure_items` | find the listed skinning weapon or sheath again when the lists changed | `ELoot.ensure_items` |
 | `say`, `save` | show a message; write the settings back after something was learned | `ELoot.msg`, `ELoot.save_profile` |
 
-A hook the script has no use for can be a Proc that does nothing: `coin_hand` is
-eloot's weightless-coin-container handling, and `ensure_items` can be left out when
-Lich's READY list is trusted.
+A hook the script has no use for can be a Proc that does nothing, but it has to be
+given: `coin_hand: -> {}` (it is eloot's weightless-coin-container handling), and
+`ensure_items: ->(**) {}` when Lich's READY list is trusted.
 
 ## What the caller decides
 
