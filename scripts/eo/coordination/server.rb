@@ -39,7 +39,9 @@ module EO
         # @param request_handler [#call, nil] optional authenticated request router;
         #   must return a JSON response without blocking or performing game I/O
         # @param max_frame_bytes [Integer, nil] optional request/response byte cap
-        # @param max_clients [Integer, nil] optional simultaneous client cap
+        # @param max_clients [Integer, nil] optional simultaneous client cap. At
+        #   the cap, a new client takes the place of the one that has gone
+        #   longest without sending its request
         # @param timeout [Numeric, nil] total read/write deadline in seconds;
         #   enables bounded transport, as does either cap
         # @return [void]
@@ -66,6 +68,7 @@ module EO
           @mutex = Mutex.new
           @client_threads = []
           @client_sockets = {}
+          @waiting = {}
           @stopping = false
           @refused = 0
           @refusal_logged = nil
@@ -111,6 +114,7 @@ module EO
             @client_threads.clear
             client_sockets = @client_sockets.keys
             @client_sockets.clear
+            @waiting.clear
             @stopping = true
             @thread = nil
             @server = nil
@@ -198,14 +202,34 @@ module EO
 
         # Reserves capacity before spawning so unfinished thread creation counts
         # toward the cap. Shutdown closes even reserved, not-yet-started sockets.
+        #
+        # At the cap, the client that has waited longest without sending its
+        # request loses its place to the new one: connections that say nothing
+        # would otherwise hold every place for as long as they liked to keep
+        # reconnecting. A client whose request has arrived is never put out,
+        # and when every place is answering one the new client is turned away.
         # @param socket [IO] accepted client
         # @return [void]
         def dispatch_bounded_client(socket)
+          put_out = nil
           admitted = @mutex.synchronize do
-            next false if @stopping || (@max_clients && @client_sockets.size >= @max_clients)
+            next false if @stopping
 
+            if @max_clients && @client_sockets.size >= @max_clients
+              silent, = @waiting.first
+              next false unless silent
+
+              @waiting.delete(silent)
+              put_out = [silent, @client_sockets.delete(silent)]
+              @client_threads.delete(put_out.last)
+            end
             @client_sockets[socket] = nil
+            @waiting[socket] = true
             true
+          end
+          if put_out
+            put_out.first.close rescue nil
+            put_out.last.kill if put_out.last.respond_to?(:kill)
           end
           unless admitted
             socket.close rescue nil
@@ -218,6 +242,7 @@ module EO
             client.close rescue nil
             @mutex.synchronize do
               @client_sockets.delete(client)
+              @waiting.delete(client)
               @client_threads.delete(Thread.current)
             end
           end
@@ -232,7 +257,10 @@ module EO
           end
           thread.kill if stopped && thread&.alive?
         rescue StandardError
-          @mutex.synchronize { @client_sockets.delete(socket) }
+          @mutex.synchronize do
+            @client_sockets.delete(socket)
+            @waiting.delete(socket)
+          end
           socket.close rescue nil
           raise
         end
@@ -282,12 +310,28 @@ module EO
           challenge = Handshake.nonce
           BoundedFrame.write(socket, JSON.dump(challenge: challenge) + "\n", deadline: deadline, max_bytes: @max_frame_bytes)
           raw = BoundedFrame.read(socket, deadline: deadline, max_bytes: @max_frame_bytes)
+          return unless answering?(socket)
+
           BoundedFrame.write(socket, bounded_answer(raw, challenge) + "\n", deadline: deadline, max_bytes: @max_frame_bytes)
         rescue StandardError
           nil
         ensure
           socket.close rescue nil
         end
+
+        # A client's request has arrived: it is no longer one that can be put
+        # out for a new client. False when it was put out as the request came,
+        # or the server stopped; nothing is answered then.
+        #
+        # @param socket [IO] the client
+        # @return [Boolean]
+        def answering?(socket)
+          @mutex.synchronize do
+            @waiting.delete(socket)
+            @client_sockets.key?(socket)
+          end
+        end
+        private :answering?
 
         # Reads a single newline-terminated request using a deadline-driven
         # nonblocking loop so partial writes cannot hang the handler thread.

@@ -72,6 +72,11 @@ sent again. What protects a token is its length: make it with
 can try guesses against it at leisure. A session, a grant and their clients
 raise `ArgumentError` for a token shorter than 32 characters.
 
+An endpoint serves four clients at a time. When all four places are taken, a
+new client gets the place of the one that has waited longest without sending
+its request, so connections that say nothing cannot keep a peer out; a client
+whose request has arrived is always answered.
+
 ## Read-only observations
 
 The owner constructs an explicitly enabled `EO::Coordination::Session`, starts

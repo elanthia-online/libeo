@@ -261,12 +261,50 @@ RSpec.describe 'Bounded coordination-library transport' do
     expect(first.read).to eq('')
     second = connect
     await { client_count == 1 && calls == 2 }
-    rejected = connect
-    expect(IO.select([rejected], nil, nil, 0.5)).not_to be_nil
-    expect(rejected.read).to eq('')
-    expect(calls).to eq(2)
     second.close
     await { client_count.zero? }
+  ensure
+    release << true
+  end
+
+  it 'gives a new client the place of the one that has waited longest without a request' do
+    start_server(max_clients: 2, timeout: 5)
+    threads = Thread.list
+    oldest = connect
+    await { client_count == 1 }
+    newer = connect
+    await { client_count == 2 }
+
+    client = client_class.new(host: '127.0.0.1', port: @server.port, auth_token: 'secret', timeout: 0.5)
+    expect(client.ping).to be(true)
+
+    expect(oldest.gets).to include('challenge')
+    expect(IO.select([oldest], nil, nil, 0.5)).not_to be_nil
+    expect(oldest.read).to eq('')
+    # the other silent one keeps its place, and can still be answered
+    prove(newer, JSON.dump(command: 'ping', payload: {}))
+    expect(JSON.parse(JSON.parse(newer.gets)['body'])).to eq('ok' => true, 'payload' => { 'status' => 'ok' })
+    await { client_count.zero? && (Thread.list - threads).empty? }
+  end
+
+  it 'never puts out a client whose request is being answered, and turns the new one away' do
+    entered = Queue.new
+    release = Queue.new
+    handler = lambda do |_request|
+      entered << true
+      release.pop
+      { ok: true, payload: { done: true } }
+    end
+    start_server(max_clients: 1, timeout: 5, request_handler: handler)
+    answered = connect
+    prove(answered, JSON.dump(command: 'hold', payload: {}))
+    entered.pop
+
+    turned_away = connect
+    expect(IO.select([turned_away], nil, nil, 0.5)).not_to be_nil
+    expect(turned_away.read).to eq('')
+    release << true
+    expect(JSON.parse(JSON.parse(answered.gets)['body'])).to eq('ok' => true, 'payload' => { 'done' => true })
   ensure
     release << true
   end
