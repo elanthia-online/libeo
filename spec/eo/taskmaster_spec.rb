@@ -29,7 +29,11 @@ RSpec.describe EO::Guild::Taskmaster do
       spec.instance_variable_get(:@after_ask)&.call
       spec.instance_variable_get(:@replies).shift || ''
     end
-    described_class.define_singleton_method(:sleep) { |_| nil }
+    # the waits go by the clock, so a sleep moves it: three seconds of
+    # waiting for an answer pass at once
+    clock = [Time.now]
+    allow(Time).to receive(:now) { clock.first }
+    described_class.define_singleton_method(:sleep) { |seconds| clock[0] += seconds.to_f }
   end
 
   after do
