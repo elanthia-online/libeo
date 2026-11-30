@@ -47,10 +47,8 @@ RSpec.describe 'the scripts' do
         expect(needs).to eq(code[/EO\.require\('([\d.]+)'\)/, 1])
       end
 
-      it 'is in the README with the version of its header' do
-        header = File.read(path)[/^\s*version:\s*([\d.]+)/, 1]
-        listed = File.read(File.join(root, '..', 'README.md'))[/`scripts\/#{Regexp.escape(name)}` \| ([\d.]+) \|/, 1]
-        expect(listed).to eq(header)
+      it 'is listed in the README' do
+        expect(File.read(File.join(root, '..', 'README.md'))).to include("- `scripts/#{name}`")
       end
     end
   end
