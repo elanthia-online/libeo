@@ -128,4 +128,47 @@ RSpec.describe LibEO::Install do
       expect(described_class.lich_supported?(lich('unknown', version: nil), payload)).to be_nil
     end
   end
+
+  describe 'when the running Lich calls it, as ;lich5-update does' do
+    let(:home) { lich }
+    let(:elsewhere) { File.join(@directory, 'my-scripts').tap { |dir| FileUtils.mkdir_p(dir) } }
+
+    it 'installs into the scripts directory Lich was started with (--scripts=), not scripts/ under its own' do
+      stub_const('LICH_DIR', home)
+      stub_const('SCRIPT_DIR', elsewhere)
+      described_class.install(home, root: payload)
+      expect(File.file?(File.join(elsewhere, 'libeo.lic'))).to be(true)
+      expect(File.file?(File.join(home, 'scripts', 'libeo.lic'))).to be(false)
+      expect(described_class.check(home)).to eq(version: '1.0.0', missing: [], changed: [])
+      described_class.uninstall(home)
+      expect(Dir.children(elsewhere)).to be_empty
+    end
+
+    it 'installs for a home that holds no lich.rbw (--home=)' do
+      apart = File.join(@directory, 'lich-home')
+      FileUtils.mkdir_p(File.join(apart, 'scripts'))
+      stub_const('LICH_DIR', apart)
+      stub_const('SCRIPT_DIR', File.join(apart, 'scripts'))
+      expect(described_class.install(apart, root: payload)[:version]).to eq('1.0.0')
+      expect(File.file?(File.join(apart, 'scripts', 'eo', 'version.rb'))).to be(true)
+    end
+
+    it 'refuses when the scripts directory Lich names is not there' do
+      stub_const('LICH_DIR', home)
+      stub_const('SCRIPT_DIR', File.join(@directory, 'gone'))
+      expect { described_class.install(home, root: payload) }.to raise_error(described_class::Error, /not a Lich install/)
+    end
+
+    it 'goes by scripts/ and lich.rbw for any other directory, as the command line does' do
+      other = lich('Other')
+      stub_const('LICH_DIR', home)
+      stub_const('SCRIPT_DIR', elsewhere)
+      described_class.install(other, root: payload)
+      expect(File.file?(File.join(other, 'scripts', 'libeo.lic'))).to be(true)
+      expect(Dir.children(elsewhere)).to be_empty
+      bare = File.join(@directory, 'bare')
+      FileUtils.mkdir_p(File.join(bare, 'scripts'))
+      expect { described_class.install(bare, root: payload) }.to raise_error(described_class::Error, /not a Lich install/)
+    end
+  end
 end
