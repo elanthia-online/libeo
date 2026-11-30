@@ -5,10 +5,18 @@
   contributors: Tysong
           game: Gemstone
           tags: dispel, unpoison, undisease, disarmed, effects
-      required: Lich >= 5.22.0
-       version: 2.7.1
+      required: Lich >= 5.26.0
+       version: 3.0.0
 
   Improvements:
+  v3.0.0  (2026-11-30)
+    - carries the changes from the WebUI pull request (elanthia-online/scripts#2588)
+    - needs Lich 5.26.0 for ;ecleanse setup; the command line still runs on Lich 5.22.0 and newer
+    - ;ecleanse setup on Lich older than 5.26.0 says to update Lich; under --no-gui it says
+      there is no window
+    - a hand-edited non-text Safe Room or Stop Scripts value in ecleanse.yaml no longer stops
+      the setup window opening
+    - the Recover Disarmed Weapons option says it will use 218 if active
   v2.7.1  (2026-11-14)
     - fix: when the servant brings a disarmed weapon back, the songs cast for the disarm (213,
       1011) are stopped; 1011 stayed up whatever SENSE showed
@@ -207,7 +215,8 @@
 Script.loadlib('libeo')
 Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.50.0')
 EO.require('0.50.0')
-Script.require_lich_version!
+# The header asks Lich 5.26.0 for the setup window; the command line runs on 5.22.0
+Script.require_lich_version!('5.22.0')
 
 require 'yaml'
 require 'securerandom'
@@ -267,7 +276,7 @@ module Ecleanse
 
     # Checkbox layout, column by column, as in the old window: [key, label, tooltip].
     MISC_COLUMNS = [
-      [[:recover_disarmed, 'Recover Disarmed Weapons'], [:use_berserk_webbed, 'Use Berserk when Webbed'],
+      [[:recover_disarmed, 'Recover Disarmed Weapons', 'Will use 218 if active'], [:use_berserk_webbed, 'Use Berserk when Webbed'],
        [:determination, 'Use Sigil of Determination'], [:itchy_curse, 'Manage Itchy Curse']],
       [[:cleanse_disease, 'Cure Disease', 'Uses undisease (113)'], [:cleanse_poison, 'Cure Poison', 'Uses unpoison (114)'],
        [:cleanse_grounded, 'Cleanse Grounded', 'Attempts to clear Rooted or Pressed'],
@@ -388,7 +397,8 @@ module Ecleanse
       setup = self
       form = nil
       form = Lich::WebUI::SettingsForm.new(
-        owner: @owner, id: PAGE_ID, title: "Ecleanse Setup v#{@version}", values: @settings, fields: fields,
+        owner: @owner, id: PAGE_ID, title: "Ecleanse Setup v#{@version}",
+        values: @settings.merge(stop_scripts: @settings[:stop_scripts].to_s, safe_room: @settings[:safe_room].to_s), fields: fields,
         props: { size: [800, 500], viewport: true },
         normalize: ->(draft) { setup.normalize(draft) },
         layout: ->(ui, field, save) { setup.render(ui, field, save, -> { form.close }) }
@@ -996,10 +1006,12 @@ module Ecleanse
 
   case Script.current.vars[0]
   when /^setup$/i
-    if Ecleanse::Setup.available?
-      Ecleanse::Setup.new(Ecleanse.data.settings).start
+    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+      respond %q( Ecleanse setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;ecleanse help).)
+    elsif !Ecleanse::Setup.available?
+      respond ' Ecleanse setup has no window while Lich runs with --no-gui; the command-line options still work (;ecleanse help).'
     else
-      respond ' Ecleanse setup needs the Lich WebUI. Please use the command line (;ecleanse help).'
+      Ecleanse::Setup.new(Ecleanse.data.settings).start
     end
     Ecleanse.load(Ecleanse.load_profile)
   when /^disarmrecover$/i
