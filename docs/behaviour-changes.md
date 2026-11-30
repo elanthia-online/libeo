@@ -13,10 +13,10 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (2.15.0) | 2.18.10 | #52, #54, #65 |
+| eloot | elanthia-online/scripts PR #2578 (2.15.0) | 2.18.11 | #52, #54, #65, #68 |
 | ebounty | PR #2579 (1.13.0) | 1.16.3 | #51, #56 |
 | ewaggle | PR #2580 (2.2.0) | 2.5.1 | #47, #55 |
-| eherbs | PR #2587 (2.3.0) | 2.6.1 | #49, #59 |
+| eherbs | PR #2587 (2.3.0) | 2.6.2 | #49, #59, #68 |
 | ecleanse | PR #2588 (2.4.0) | 2.7.1 | #48, #58 |
 | echild | main (1.20.4) | 1.23.2 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.0 | #46, #56 |
@@ -223,6 +223,7 @@ These recur; the script tables do not repeat the detail.
 | 71 | With use_disk on, a box moved aside to make room goes into the disk first, the heaviest of the bag; a disk that has refused a box gives up its lightest box to the box bag or an overflow bag first. Upstream never moved a box into the disk | rule | #65 |
 | 72 | A box on the floor heavier than the lightest box on a disk takes its place, that one going to the box bag or an overflow bag with room, whether or not the disk is full; a box that is not heavier is tried as one more on the disk, as upstream, and goes to a bag when the disk refuses it. Upstream never moved a box off a disk. Which disk is tried, and when a disk counts as full (the game refused a box), are upstream's | rule | #65 |
 | 73 | The swap of row 72 is made only for a box still on the floor: one already in hand is tried on the disk and then the bags, as upstream | rule | #65 |
+| 74 | With use_disk and use_disk_group on, the locksmith pool gathers boxes from group members' disks in the room as well as your bags and your own disk; upstream gathered only from your bags and disk, so boxes looting put on a group disk were left there | fix | #68 |
 
 The command-line dispatch is the same text apart from row 61, which moves one
 branch ahead of two others. About 2,100 of the 2,250 lines in Sell are
@@ -348,6 +349,7 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 42 | Deader and escort in-hand match by substring; free-hand messages reworded | message | #59 |
 | 43 | Healing a dead player ends on an unanswered pour or after 20 passes, saying so; bundling potions pours at most ten times and asks with a timeout (upstream repeated without end) | rule | #63 |
 | 44 | Lich minimum 5.9.0 -> 5.22.0; the old-Lich message is gone and nothing checks the version at start (see row 4) | rule | #49 |
+| 45 | With no herbalist the map can reach (FWI counts only for a premium account or a set trinket), `stock` and `fill` stop before the bank and `--buy` heals from the sack; upstream withdrew silver and then failed to walk to the herbalist | fix | #68 |
 
 ## ecleanse
 
