@@ -17,13 +17,13 @@ run in the game.**
 | ebounty | PR #2579 (2.0.0) | 2.0.0 | #51, #56, #72 |
 | ewaggle | PR #2580 (3.0.0) | 3.0.0 | #47, #55, #72 |
 | eherbs | PR #2587 (3.0.0) | 3.0.0 | #49, #59, #68, #72 |
-| ecleanse | PR #2588 (3.0.0) | 3.0.0 | #48, #58, #72 |
+| ecleanse | PR #2588 (3.0.0) | 3.0.1 | #48, #58, #72 |
 | echild | main (1.20.4) | 1.23.2 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.0 | #46, #56 |
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
-since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.62.4. Its own PRs
+since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.62.6. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -371,7 +371,7 @@ window are intact. The walks force go2, as upstream's did.
 | 5 | Detection through `Combat::Messages`: four patterns lost their end anchor, webbing is stricter, every matching row emits, supplements can add rows | swap | #58 |
 | 6 | Hook errors are caught (upstream lost detection for the rest of the run) | fix | #58 |
 | 7 | The Wall of Thorns poison test needs the status flag and an unexpired debuff | rule | #10, #58 |
-| 8 | The conditions table is a list: two afflictions at once are both seen to | fix | #58 |
+| 8 | The conditions table is a list: two afflictions at once are both seen to, a stun first, then a web or bind, then poison and disease. Upstream's Hash kept one action for all that were true, the last in its table. No cure or dispel is cast while stunned | fix | #58 |
 | 9 | Cure and dispel spells are looked up live, not once at load | rule | #58 |
 | 10 | Sigil of Determination is cast from inside the cast check: no pause, cast even at rank 3 | rule | #58 |
 | 11 | Cleave and Thieve through `CMan.available?` and `CMan.use`: tries at 8-9 stamina, refuses on cooldown | swap | #24 |

@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.5')
-    EO.require('0.62.5')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.6')
+    EO.require('0.62.6')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.62.5
+       version: 0.62.6
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.62.6 (2026-11-30)
+    - bugfix: EO::Cleanse::Afflictions.cure stops casting when the character is stunned, and .curable? answers
+      false then; the game refuses a cast from a stunned character and takes no mana, so 114 or 113 was cast
+      for as long as the stun lasted
   v0.62.5 (2026-11-30)
     - change: a script that needs a newer libeo says to update it with
       ;lich5-update --update-gem=elanthia-online/libeo; it pointed at ;repo and ;jinx

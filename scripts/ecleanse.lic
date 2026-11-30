@@ -6,9 +6,13 @@
           game: Gemstone
           tags: dispel, unpoison, undisease, disarmed, effects
       required: Lich >= 5.26.0
-       version: 3.0.0
+       version: 3.0.1
 
   Improvements:
+  v3.0.1  (2026-11-30)
+    - fix: poisoned or diseased while stunned or webbed, the stun or web is broken first; the
+      cure was tried first, 114 or 113 cast over and over for as long as the stun lasted.
+      Needs libeo 0.62.6
   v3.0.0  (2026-11-30)
     - carries the changes from the WebUI pull request (elanthia-online/scripts#2588)
     - needs Lich 5.26.0 for ;ecleanse setup; the command line still runs on Lich 5.22.0 and newer
@@ -213,8 +217,8 @@
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
 Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.50.0')
-EO.require('0.50.0')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.6')
+EO.require('0.62.6')
 # The header asks Lich 5.26.0 for the setup window; the command line runs on 5.22.0
 Script.require_lich_version!('5.22.0')
 
@@ -953,6 +957,26 @@ module Ecleanse
     end
   end
 
+  # What is wrong now and the action for each, in the order they are seen to.
+  # A list, not a Hash: two conditions true at once would be one key. The
+  # stun and the web come first, so a cure is not tried while one of them
+  # still holds the character.
+  def self.conditions
+    [
+      [checkstunned, :remove_stun],
+      [checkwebbed || checkbound, :remove_web_bound],
+      [EO::Cleanse::Afflictions.poisoned?, :remove_poison],
+      [checkdisease, :remove_disease],
+      [EO::Cleanse::Afflictions.grounded?, :remove_grounded],
+      [EO::Cleanse::Afflictions.magical?, :remove_magical],
+      [Ecleanse.data.cloud, :dispel_cloud],
+      [Ecleanse.data.globe, :avoid_globe],
+      [Ecleanse.data.runestone, :avoid_runestone],
+      [Ecleanse.data.web, :avoid_webs],
+      [Ecleanse.data.settings[:determination] && EO::Cleanse.sigil_wounds?, :determination]
+    ]
+  end
+
   def self.main_loop
     loop do
       while Ecleanse.data.event_stack.any?
@@ -974,23 +998,8 @@ module Ecleanse
       Ecleanse.data.runestone = EO::Cleanse::Hazards.runestone(bad)
       Ecleanse.data.web = EO::Cleanse::Hazards.web(bad)
 
-      # A list, not a Hash: two conditions true at once would be one key.
-      conditions = [
-        [EO::Cleanse::Afflictions.poisoned?, :remove_poison],
-        [checkdisease, :remove_disease],
-        [checkstunned, :remove_stun],
-        [checkwebbed || checkbound, :remove_web_bound],
-        [EO::Cleanse::Afflictions.grounded?, :remove_grounded],
-        [EO::Cleanse::Afflictions.magical?, :remove_magical],
-        [Ecleanse.data.cloud, :dispel_cloud],
-        [Ecleanse.data.globe, :avoid_globe],
-        [Ecleanse.data.runestone, :avoid_runestone],
-        [Ecleanse.data.web, :avoid_webs],
-        [Ecleanse.data.settings[:determination] && EO::Cleanse.sigil_wounds?, :determination]
-      ]
-
       # Add events if conditions are met
-      conditions.each do |condition, event|
+      Ecleanse.conditions.each do |condition, event|
         Ecleanse.data.event_stack << event if condition && !Ecleanse.data.event_stack.include?(event)
       end
 

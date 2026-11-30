@@ -148,6 +148,13 @@ RSpec.describe EO::Cleanse::Afflictions do
   end
 
   describe '.curable?' do
+    it 'is not curable while stunned, and makes no mana pulse' do
+      known(114)
+      allow(described_class).to receive(:checkstunned).and_return(true)
+      expect(Lich::Gemstone::Mana).not_to receive(:pulse)
+      expect(described_class.curable?(:poison)).to be(false)
+    end
+
     it 'needs the spell known' do
       expect(described_class.curable?(:poison)).to be(false)
     end
@@ -221,6 +228,23 @@ RSpec.describe EO::Cleanse::Afflictions do
       known(114)
       expect(described_class.cure(:poison)).to eq(:cured)
       expect(book[114].casts).to eq(0)
+    end
+
+    it 'does not cast while stunned' do
+      known(114)
+      allow(described_class).to receive(:checkpoison).and_return(true)
+      allow(described_class).to receive(:checkstunned).and_return(true)
+      expect(described_class.cure(:poison)).to eq(:cannot_cast)
+      expect(book[114].casts).to eq(0)
+    end
+
+    # the game takes no mana for a cast it refuses, so the mana never runs out
+    it 'stops casting when a stun lands between casts' do
+      known(114)
+      allow(described_class).to receive(:checkpoison).and_return(true)
+      allow(described_class).to receive(:checkstunned).and_return(false, false, true)
+      expect(described_class.cure(:poison)).to eq(:still)
+      expect(book[114].casts).to eq(1)
     end
 
     context 'when thorned' do
