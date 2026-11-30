@@ -13,14 +13,14 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.1 | #52, #54, #65, #68, #72 |
-| ebounty | PR #2579 (2.0.0) | 2.0.1 | #51, #56, #72 |
-| ewaggle | PR #2580 (3.0.0) | 3.0.1 | #47, #55, #72 |
-| eherbs | PR #2587 (3.0.0) | 3.0.1 | #49, #59, #68, #72 |
-| ecleanse | PR #2588 (3.0.0) | 3.0.1 | #48, #58, #72 |
-| echild | main (1.20.4) | 1.23.3 | #45, #56 |
-| escortgo2 | main (1.0.5) | 1.3.0 | #46, #56 |
-| ewander | main (2.0.1) | 2.3.0 | #44, #57 |
+| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.2 | #52, #54, #65, #68, #72 |
+| ebounty | PR #2579 (2.0.0) | 2.0.2 | #51, #56, #72 |
+| ewaggle | PR #2580 (3.0.0) | 3.0.2 | #47, #55, #72 |
+| eherbs | PR #2587 (3.0.0) | 3.0.2 | #49, #59, #68, #72 |
+| ecleanse | PR #2588 (3.0.0) | 3.0.2 | #48, #58, #72 |
+| echild | main (1.20.4) | 1.23.4 | #45, #56 |
+| escortgo2 | main (1.0.5) | 1.3.1 | #46, #56 |
+| ewander | main (2.0.1) | 2.3.1 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
@@ -141,7 +141,7 @@ These recur; the script tables do not repeat the detail.
 
 | Change | Kind | PR |
 |---|---|---|
-| libeo is required; an older copy loaded earlier in the session is run again; `EO.require` raises on a mismatch; every e-script's profile is preloaded | feature | #1, #39 |
+| libeo is required, and a script says how to add it when it is not installed; an older copy loaded earlier in the session is run again; `EO.require` raises on a mismatch; every e-script's profile is preloaded | feature | #1, #39 |
 | In eloot, ebounty, ewaggle and ecleanse the Lich check is `Script.require_lich_version!`: a prerelease passes, an unreadable header passes, the banner is reworded, and it runs after libeo loads | swap | #54, #55, #56, #58 |
 | eherbs, echild, escortgo2 and ewander have no check at start; their header floor is read only by Lich's updater | rule | #44, #45, #46, #49 |
 | The version string is `Script.version`: empty, with a "could not find script" line, when the file is not found by name | swap | #53, #54, #55, #56, #58 |

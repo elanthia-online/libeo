@@ -18,9 +18,13 @@
      game: Gemstone
      tags: movement
  required: Lich >= 5.22.0
-  version: 2.3.0
+  version: 2.3.1
 
   changelog:
+    2.3.1 (2026-11-30):
+      - fix: a script that needs libeo says how to add it when libeo is not
+        installed; it ended on "script library not found: libeo" and a
+        backtrace
     2.3.0 (2026-11-13):
       - the step is libeo's whole (EO::Wander.step: the Elemental Confluence its own way,
         anywhere else EO.wander), with picking a named creature and learning what TARGET
@@ -72,7 +76,14 @@
 # A libeo loaded earlier in this Lich session may be older than this script
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
-Script.loadlib('libeo')
+begin
+  Script.loadlib('libeo')
+rescue LoadError => e
+  raise unless e.message.start_with?('script library not found')
+
+  Lich::Messaging.msg('error', "ewander needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
+  exit
+end
 Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.49.0')
 EO.require('0.49.0')
 

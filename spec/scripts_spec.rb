@@ -47,6 +47,26 @@ RSpec.describe 'the scripts' do
         expect(needs).to eq(code[/EO\.require\('([\d.]+)'\)/, 1])
       end
 
+      it 'says how to add libeo when it is not installed, and leaves any other load failure alone' do
+        gate = File.read(path)[/^begin\n  Script\.loadlib\('libeo'\)\n.*?^end\n/m]
+        expect(gate).not_to be_nil
+        said = []
+        run = lambda do |error|
+          host = Object.new
+          host.define_singleton_method(:exit) { throw :exited, :exited }
+          stub_const('Script', Module.new { define_singleton_method(:loadlib) { |_name| raise error } })
+          stub_const('Lich::Messaging', Module.new { define_singleton_method(:msg) { |kind, text| said << [kind, text] } })
+          catch(:exited) { host.instance_eval(gate) }
+        end
+
+        expect(run.call(LoadError.new('script library not found: libeo'))).to eq(:exited)
+        expect(said.size).to eq(1)
+        expect(said.first.first).to eq('error')
+        expect(said.first.last).to include(name.delete_suffix('.lic')).and include(';lich5-update --add-gem=elanthia-online/libeo')
+        expect { run.call(LoadError.new('cyclic script library dependency: libeo')) }.to raise_error(LoadError, /cyclic/)
+        expect(said.size).to eq(1)
+      end
+
       it 'is listed in the README' do
         expect(File.read(File.join(root, '..', 'README.md'))).to include("- `scripts/#{name}`")
       end
