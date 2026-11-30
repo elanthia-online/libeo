@@ -17,8 +17,10 @@
           game: Gemstone
           tags: escort, child, advguild, adventurer guild, guild
       required: Lich >= 5.22.0
-       version: 1.23.4
+       version: 1.23.5
 
+  2026-11-30 - 1.23.5
+    - fix: the help names ;echild for nodisable and --disabler; it said ;echiled
   2026-11-30 - 1.23.4
     - fix: a script that needs libeo says how to add it when libeo is not
       installed; it ended on "script library not found: libeo" and a backtrace
@@ -184,8 +186,8 @@ module EChild
     echo "To modify this list, use one of the following:"
     echo "   ;echild clear - clears entire untargetable list"
     echo "   ;echild remove <target1> <target2> <target3> <etc> - clears targets from list"
-    echo "   ;echiled nodisable    - disables usage of disablers"
-    echo "   ;echiled --disabler=<NUM>   - forces use of specific disabler, set to 0, nil, false to turn off"
+    echo "   ;echild nodisable    - disables usage of disablers"
+    echo "   ;echild --disabler=<NUM>   - forces use of specific disabler, set to 0, nil, false to turn off"
     exit
   elsif Script.current.vars[0] =~ /clear/
     Settings['untargetable'] = Array.new

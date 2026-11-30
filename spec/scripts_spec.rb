@@ -95,6 +95,12 @@ RSpec.describe 'the scripts' do
         expect(said.size).to eq(1)
       end
 
+      it 'names itself, and no misspelling of itself, in the commands it tells the player' do
+        # the header and its changelog are not what the player is told
+        said = code.scan(/;(e[a-z0-9]+)\b/).flatten.uniq
+        expect(said - scripts.map { |script| File.basename(script, '.lic') }).to be_empty
+      end
+
       it 'is listed in the README' do
         expect(File.read(File.join(root, '..', 'README.md'))).to include("- `scripts/#{name}`")
       end

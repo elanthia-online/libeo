@@ -18,7 +18,7 @@ run in the game.**
 | ewaggle | PR #2580 (3.0.0) | 3.0.3 | #47, #55, #72 |
 | eherbs | PR #2587 (3.0.0) | 3.0.3 | #49, #59, #68, #72 |
 | ecleanse | PR #2588 (3.0.0) | 3.0.3 | #48, #58, #72 |
-| echild | main (1.20.4) | 1.23.4 | #45, #56 |
+| echild | main (1.20.4) | 1.23.5 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.1 | #46, #56 |
 | ewander | main (2.0.1) | 2.3.1 | #44, #57 |
 
@@ -478,6 +478,7 @@ Every route of upstream's table is present with the same commands.
 | 16 | Lich minimum none -> 5.22.0, in the header only: nothing checks the version at start | rule | #45 |
 | 17 | In the Kraken's Fall Logging Colony, 60 s without the child sends the walk back a room and in again; upstream waited there without end | rule | #56 |
 | 18 | The wound test before a disabler is Lich's `Injured.able_to_cast?` (see the shared table) | swap | #23, #56 |
+| 19 | The help's last two lines say `;echild`; upstream's say `;echiled` | message | |
 
 ## ewander
 
