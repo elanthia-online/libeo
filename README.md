@@ -42,7 +42,7 @@ files a newer version no longer has.
 
 ```ruby
 Script.loadlib('libeo')   # once per session
-EO.require('0.64.3')      # the version the script was built against
+EO.require('0.64.4')      # the version the script was built against
 ```
 
 `EO.require` stops the script with a clear message when the installed libeo

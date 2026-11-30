@@ -404,12 +404,16 @@ module EO
     #
     # @return [void]
     # @api private
-    def remember(**values) = Settings.save_profile('libeo_carry', state.merge(values))
+    def remember(**values)
+      Settings.update_profile('libeo_carry') { |kept| kept.transform_keys(&:to_sym).merge(values) }
+    end
 
     # Forget what was learned (gear changed for good, say).
     #
     # @return [void]
-    def reset! = Settings.save_profile('libeo_carry', state.slice(:simu_until, :simu_checked))
+    def reset!
+      Settings.update_profile('libeo_carry') { |kept| kept.transform_keys(&:to_sym).slice(:simu_until, :simu_checked) }
+    end
 
     # --- the floating disk (511) ---------------------------------------------
 

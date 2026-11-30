@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.3')
-    EO.require('0.64.3')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.4')
+    EO.require('0.64.4')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.64.3
+       version: 0.64.4
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.64.4 (2026-11-30)
+    - bugfix: two scripts saving one profile at the same moment both save it; one of them ended on
+      Errno::ENOENT (No such file or directory). What EO::Carry learns is added to what is saved, so it no
+      longer undoes what another script learned in between. EO::Settings.update_profile is new
   v0.64.3 (2026-11-30)
     - bugfix: a script that needs a newer libeo is told how to get it for the Lich it runs on: ;lich5-update
       from Lich 5.25.0, the release page and `libeo install` before that. It named ;lich5-update --update-gem

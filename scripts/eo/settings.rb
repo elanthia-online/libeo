@@ -2,6 +2,7 @@
 
 require 'date'
 require 'fileutils'
+require 'monitor'
 require 'yaml'
 
 module EO
@@ -33,6 +34,11 @@ module EO
     # What libeo holds, by script: read from the files when libeo loads, and
     # replaced whenever the script loads or saves its own.
     @held ||= {}
+
+    # One save at a time. Every script is a thread of the one Lich, and two
+    # saving a profile together would write and rename the same temporary
+    # file, so one of them ended on Errno::ENOENT.
+    @saving ||= Monitor.new
 
     # Read every e-script's profile into memory. libeo.lic calls this when
     # it loads.
@@ -216,11 +222,25 @@ module EO
     # @return [String] the file written
     def self.save_profile(script, settings)
       path = profile_path(script)
-      FileUtils.mkdir_p(File.dirname(path))
       settings = plain(settings)
-      write_file(path, settings.to_yaml)
-      hold(script, settings)
+      @saving.synchronize do
+        FileUtils.mkdir_p(File.dirname(path))
+        write_file(path, settings.to_yaml)
+        hold(script, settings)
+      end
       path
+    end
+
+    # Change what a profile holds and save it, as one step: for a profile
+    # more than one script writes, where a save of what was read a moment
+    # ago would undo what another script saved since.
+    #
+    # @param script [String]
+    # @yieldparam settings [Hash] what is saved now (frozen); {} with no profile
+    # @yieldreturn [Hash] what to save
+    # @return [String] the file written
+    def self.update_profile(script)
+      @saving.synchronize { save_profile(script.to_s, yield(read(script) || {})) }
     end
   end
 end

@@ -235,6 +235,24 @@ RSpec.describe EO::Carry do
     end
   end
 
+  it 'keeps what another script learned while this one was saving' do
+    first = true
+    other = nil
+    allow(EO::Settings).to receive(:save_profile).and_wrap_original do |original, *args|
+      if first
+        first = false
+        other = Thread.new { described_class.remember(simu_until: 5) }
+        other.join(0.2)
+      end
+      original.call(*args)
+    end
+    described_class.remember(low: 1.5)
+    other.join(5) or raise 'the second save never finished'
+    expect(described_class.state).to eq(low: 1.5, simu_until: 5)
+    described_class.reset!
+    expect(described_class.state).to eq(simu_until: 5)
+  end
+
   it 'reads the SimuCoin reduction once and keeps it until it runs out' do
     allow(EO).to receive(:command).and_return(['Encumbrance Reduction                             Until Sat Dec  5 01:44:20 ET 2026'])
     now = Time.new(2026, 11, 13)
