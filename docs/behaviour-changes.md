@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.8. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.9. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -395,6 +395,7 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 48 | `;eherbs check in` a locked container in the room ends on an uncaught guild error; upstream printed and exited | rule | #59 |
 | 49 | A container in the room that stays closed after one OPEN is read as empty; upstream tried without end | rule | #59 |
 | 50 | A free-to-play withdrawal no longer uses a note already in hand: Lich's `Bank` looks in the STOW default, then the sack | swap | #59 |
+| 51 | Bundling herbs waits five seconds for BUNDLE's answer, then puts that herb back and takes the next; upstream waited without end for one of five lines | rule | |
 
 ## ecleanse
 

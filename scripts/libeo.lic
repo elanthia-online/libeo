@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.8')
-    EO.require('0.65.8')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.9')
+    EO.require('0.65.9')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.8
+       version: 0.65.9
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.9 (2026-11-30)
+    - bugfix: EO::Herbs::Shop.bundle_all waits five seconds for BUNDLE's answer. It waited without end for
+      one of five lines, so any other answer left the script standing there; a leaf with no answer it knows
+      is measured and put back, as one the game refuses to bundle is
   v0.65.8 (2026-11-30)
     - bugfix: EO::Locksmith::Pool.give answers :deposited when the worker takes the box, not on the first
       answer's total; a confirm that went unanswered was counted as a box in the pool and its total as paid.

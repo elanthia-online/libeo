@@ -44,8 +44,8 @@ files a newer version no longer has.
 
 ```ruby
 Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.8')
-EO.require('0.65.8')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.9')
+EO.require('0.65.9')
 ```
 
 `Script.loadlib` loads libeo once a session and never again, so the second
