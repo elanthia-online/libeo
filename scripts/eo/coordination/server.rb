@@ -9,6 +9,8 @@ module EO
   module Coordination
     module Transport
       # Query and request server for the coordination protocol and its operations.
+      # Every exchange is bounded: one deadline, a frame limit, and the token
+      # proved by both ends and never sent (Handshake).
       #
       # The transport is intentionally local-only TCP to keep behavior consistent
       # across Linux, macOS, and Windows. The server delegates all state changes
@@ -38,12 +40,13 @@ module EO
         # @param client_thread_factory [#call] builds per-client threads
         # @param request_handler [#call, nil] optional authenticated request router;
         #   must return a JSON response without blocking or performing game I/O
-        # @param max_frame_bytes [Integer, nil] optional request/response byte cap
+        # @param max_frame_bytes [Integer, nil] request/response byte cap;
+        #   BoundedFrame::DEFAULT_MAX_BYTES when not given
         # @param max_clients [Integer, nil] optional simultaneous client cap. At
         #   the cap, a new client takes the place of the one that has gone
         #   longest without sending its request
-        # @param timeout [Numeric, nil] total read/write deadline in seconds;
-        #   enables bounded transport, as does either cap
+        # @param timeout [Numeric, nil] total read/write deadline in seconds
+        #   for one exchange; READ_TIMEOUT when not given
         # @return [void]
         def initialize(host:, port:, registry:, auth_token:, server_factory: nil, accept_thread_factory: nil, client_thread_factory: nil,
                        request_handler: nil, max_frame_bytes: nil, max_clients: nil, timeout: nil)
@@ -52,11 +55,10 @@ module EO
           @registry = registry
           @auth_token = auth_token
           @request_handler = request_handler
-          @bounded = !max_frame_bytes.nil? || !max_clients.nil? || !timeout.nil?
           @max_frame_bytes = max_frame_bytes.nil? ? BoundedFrame::DEFAULT_MAX_BYTES : max_frame_bytes
           @timeout = timeout.nil? ? READ_TIMEOUT : timeout
           @max_clients = max_clients
-          BoundedFrame.validate!(@timeout, @max_frame_bytes) if @bounded
+          BoundedFrame.validate!(@timeout, @max_frame_bytes)
           if !max_clients.nil? && (!max_clients.is_a?(Integer) || !max_clients.positive?)
             raise ArgumentError, 'max_clients must be a positive integer'
           end
@@ -126,12 +128,11 @@ module EO
             thread.join(0.1)
             thread.kill if thread.alive?
           end
-          shutdown_deadline = BoundedFrame.now + 0.25 if @bounded
+          shutdown_deadline = BoundedFrame.now + 0.25
           client_threads.each do |client_thread|
             next unless client_thread.respond_to?(:join)
 
-            wait = @bounded ? [shutdown_deadline - BoundedFrame.now, 0].max : 0.25
-            client_thread.join(wait)
+            client_thread.join([shutdown_deadline - BoundedFrame.now, 0].max)
             client_thread.kill if client_thread.respond_to?(:alive?) && client_thread.alive?
           end
         end
@@ -174,12 +175,7 @@ module EO
             socket = nil
             begin
               socket = server.accept
-              if @bounded
-                dispatch_bounded_client(socket)
-              else
-                client_thread = @client_thread_factory.call(socket) { |client| handle_tracked_client(client) }
-                track_client_thread(client_thread)
-              end
+              dispatch_bounded_client(socket)
             rescue IOError, Errno::EBADF => e
               Lich.log("warning: EO Coordination accept_loop closed unexpectedly: #{e.class} pid=#{Process.pid}") if !stopping? && defined?(Lich) && Lich.respond_to?(:log)
               break
@@ -237,7 +233,7 @@ module EO
           end
 
           thread = @client_thread_factory.call(socket) do |client|
-            handle_client(client) unless stopping?
+            handle_bounded_client(client) unless stopping?
           ensure
             client.close rescue nil
             @mutex.synchronize do
@@ -263,41 +259,6 @@ module EO
           end
           socket.close rescue nil
           raise
-        end
-
-        # Wraps client handling so finished client threads can be removed from
-        # the tracked thread set regardless of request outcome.
-        #
-        # @param socket [IO]
-        # @return [void]
-        def handle_tracked_client(socket)
-          handle_client(socket)
-        ensure
-          untrack_current_thread
-        end
-        private :handle_tracked_client
-
-        # Processes a single connected client socket.
-        #
-        # @param socket [IO]
-        # @return [void]
-        def handle_client(socket)
-          return handle_bounded_client(socket) if @bounded
-
-          raw = read_request(socket)
-          unless raw
-            Lich.log('warning: EO Coordination client read timed out') if defined?(Lich) && Lich.respond_to?(:log)
-            return
-          end
-
-          response = process_request(raw)
-          socket.puts(JSON.dump(response))
-        rescue StandardError => e
-          unless @bounded
-            socket.puts(JSON.dump(ok: false, error: e.message)) rescue nil
-          end
-        ensure
-          socket.close rescue nil
         end
 
         # Runs one bounded exchange: the challenge, the client's request, the
@@ -333,38 +294,6 @@ module EO
         end
         private :answering?
 
-        # Reads a single newline-terminated request using a deadline-driven
-        # nonblocking loop so partial writes cannot hang the handler thread.
-        #
-        # @param socket [IO]
-        # @return [String, nil]
-        def read_request(socket)
-          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + READ_TIMEOUT
-          buffer = +''
-
-          loop do
-            remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-            return nil if remaining <= 0
-            return nil unless IO.select([socket], nil, nil, remaining)
-
-            chunk = socket.read_nonblock(1024, exception: false)
-            case chunk
-            when :wait_readable
-              next
-            when nil
-              break
-            else
-              buffer << chunk
-              break if buffer.include?("\n")
-            end
-          end
-
-          buffer.empty? ? nil : buffer
-        rescue IO::WaitReadable
-          nil
-        end
-        private :read_request
-
         # The answer to one bounded request: sealed with the token when the
         # request proved it, a bare refusal otherwise. The token itself is
         # never in a frame; the handler is handed it as before.
@@ -394,20 +323,6 @@ module EO
         end
         private :bounded_answer
 
-        # Parses and routes a single JSON request.
-        #
-        # @param raw [String, nil] one request line encoded as JSON
-        # @return [Hash] normalized protocol response
-        def process_request(raw)
-          request = JSON.parse(raw.to_s, symbolize_names: true, max_nesting: @bounded ? 16 : 100)
-          return { ok: false, error: 'invalid request type' } unless request.is_a?(Hash)
-          return unauthorized_response unless authorized?(request)
-
-          dispatch(request)
-        rescue StandardError => e
-          { ok: false, error: e.message }
-        end
-
         # Routes a request that has proved the token.
         #
         # @param request [Hash] command, auth and payload
@@ -434,11 +349,6 @@ module EO
           { ok: false, error: e.message }
         end
 
-        def authorized?(request)
-          request[:auth].to_s == @auth_token
-        end
-        private :authorized?
-
         def unauthorized_response
           log_refusal
           { ok: false, error: 'unauthorized' }
@@ -463,25 +373,6 @@ module EO
           Lich.log(count == 1 ? 'warning: EO Coordination unauthorized local request rejected' : "warning: EO Coordination #{count} unauthorized local requests rejected")
         end
         private :log_refusal
-
-        # Records a spawned client handler thread for later shutdown cleanup.
-        #
-        # @param thread [Thread, nil]
-        # @return [void]
-        def track_client_thread(thread)
-          return unless thread
-
-          @mutex.synchronize { @client_threads << thread }
-        end
-        private :track_client_thread
-
-        # Removes the current handler thread from the tracked thread set.
-        #
-        # @return [void]
-        def untrack_current_thread
-          @mutex.synchronize { @client_threads.delete(Thread.current) }
-        end
-        private :untrack_current_thread
 
         def stopping?
           return @stopping if @mutex.owned?

@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.1')
-    EO.require('0.65.1')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.2')
+    EO.require('0.65.2')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.1
+       version: 0.65.2
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.2 (2026-11-30)
+    - change: EO::Coordination's transport has one kind of exchange, the bounded one that proves the token.
+      A Transport::Server or Client built with no frame limit, timeout or client cap used an older exchange
+      that sent the token in the request; nothing in the library built one that way. They take the default
+      limits now (BoundedFrame::DEFAULT_MAX_BYTES, READ_TIMEOUT)
   v0.65.1 (2026-11-30)
     - bugfix: an EO::Coordination endpoint whose four places are all taken gives a new client the place of
       the one that has waited longest without sending its request. Four connections that said nothing, made

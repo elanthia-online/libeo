@@ -350,14 +350,21 @@ RSpec.describe 'Bounded coordination-library transport' do
     release << true if release && release.empty?
   end
 
-  it 'uses a monotonic deadline for legacy response reads' do
-    socket = instance_double(IO)
-    client = client_class.new(host: '127.0.0.1', port: 1, auth_token: 'secret')
-    allow(frame).to receive(:now).and_return(10.0, 10.25)
-    expect(Time).not_to receive(:now)
-    expect(IO).to receive(:select).with([socket], nil, nil, 0.75).and_return(nil)
+  it 'has no exchange that sends the token: a server and a client built without bounds prove it too' do
+    plain = server_class.new(host: '127.0.0.1', port: 0, registry: nil, auth_token: 'secret')
+    expect(plain.start).to be(true)
+    @server = plain
+    client = client_class.new(host: '127.0.0.1', port: plain.port, auth_token: 'secret')
+    expect(client.ping).to be(true)
 
-    expect(client.send(:read_response, socket)).to be_nil
+    old_style = connect
+    expect(old_style.gets).to include('challenge')
+    old_style.write(JSON.dump(command: 'ping', auth: 'secret', payload: {}) + "\n")
+    expect(JSON.parse(old_style.gets)).to eq('ok' => false, 'error' => 'unauthorized')
+
+    received = impostor(JSON.dump(ok: true, payload: {}) + "\n", challenge: nil)
+    expect(client_class.new(host: '127.0.0.1', port: @listener.addr[1], auth_token: 'secret').ping).to be(false)
+    expect(received.pop).to eq('')
   end
 
   it 'closes reserved sockets during shutdown even before thread creation returns' do

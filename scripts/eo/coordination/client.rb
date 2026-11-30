@@ -26,21 +26,22 @@ module EO
         # @param host [String]
         # @param port [Integer]
         # @param auth_token [String]
-        # @param socket_factory [#call] builds a connected client socket; in
-        #   bounded mode must honor the supplied absolute monotonic deadline:
-        #   keyword and close any socket it cannot return
-        # @param max_frame_bytes [Integer, nil] optional request/response byte cap
-        # @param timeout [Numeric, nil] total connect/write/read deadline seconds
+        # @param socket_factory [#call] builds a connected client socket; must
+        #   honor the supplied absolute monotonic deadline: keyword and close
+        #   any socket it cannot return
+        # @param max_frame_bytes [Integer, nil] request/response byte cap;
+        #   BoundedFrame::DEFAULT_MAX_BYTES when not given
+        # @param timeout [Numeric, nil] total connect/write/read deadline
+        #   seconds; READ_TIMEOUT when not given
         # @return [void]
         def initialize(host:, port:, auth_token:, socket_factory: nil, max_frame_bytes: nil, timeout: nil)
           @host = host
           @port = port
           @auth_token = auth_token
-          @bounded = !max_frame_bytes.nil? || !timeout.nil?
           @max_frame_bytes = max_frame_bytes.nil? ? BoundedFrame::DEFAULT_MAX_BYTES : max_frame_bytes
           @timeout = timeout.nil? ? READ_TIMEOUT : timeout
-          BoundedFrame.validate!(@timeout, @max_frame_bytes) if @bounded
-          @socket_factory = socket_factory || (@bounded ? method(:connect_bounded) : ->(connect_host, connect_port) { TCPSocket.new(connect_host, connect_port) })
+          BoundedFrame.validate!(@timeout, @max_frame_bytes)
+          @socket_factory = socket_factory || method(:connect_bounded)
         end
 
         # The token is left out: what an object prints as ends up in logs
@@ -51,27 +52,14 @@ module EO
           "#<#{self.class.name} #{@host}:#{@port}>"
         end
 
-        # Sends a raw command payload to the active sessions service.
+        # Sends one command to the endpoint, under one deadline, proving the
+        # token without sending it.
         #
         # @param command [String] protocol command name
         # @param payload [Hash] request-specific payload
         # @return [Hash] parsed response payload or a normalized error hash
         def request(command, payload = {})
-          return bounded_request(command, payload) if @bounded
-
-          socket = @socket_factory.call(@host, @port)
-          socket.write(JSON.dump(command: command, auth: @auth_token, payload: payload) + "\n")
-          raw = read_response(socket)
-          return { ok: false, error: 'read timeout' } unless raw
-
-          response = JSON.parse(raw.to_s, symbolize_names: true)
-          return { ok: false, error: 'invalid response type' } unless response.is_a?(Hash)
-
-          response
-        rescue StandardError => e
-          { ok: false, error: e.message }
-        ensure
-          socket&.close rescue nil
+          bounded_request(command, payload)
         end
 
         # Sends a lightweight health probe to the service.
@@ -107,8 +95,7 @@ module EO
         private
 
         # Connects only to a numeric address, avoiding unbounded DNS resolution.
-        # Coordination supplies a loopback address; legacy hostname support is
-        # unchanged when bounds are absent.
+        # Coordination supplies a loopback address.
         # @param host [String] numeric IP address
         # @param port [Integer] TCP port
         # @param deadline [Numeric] absolute local monotonic deadline
@@ -183,37 +170,6 @@ module EO
 
           response = JSON.parse(sealed, symbolize_names: true, max_nesting: 16)
           response.is_a?(Hash) ? response : { ok: false, error: 'invalid response type' }
-        end
-
-        # Reads a single newline-terminated JSON response without allowing
-        # partial frames to block indefinitely.
-        #
-        # @param socket [IO]
-        # @return [String, nil]
-        def read_response(socket)
-          deadline = BoundedFrame.now + READ_TIMEOUT
-          buffer = +''
-
-          loop do
-            remaining = deadline - BoundedFrame.now
-            return nil if remaining <= 0
-            return nil unless IO.select([socket], nil, nil, remaining)
-
-            chunk = socket.read_nonblock(1024, exception: false)
-            case chunk
-            when :wait_readable
-              next
-            when nil
-              break
-            else
-              buffer << chunk
-              break if buffer.include?("\n")
-            end
-          end
-
-          buffer.empty? ? nil : buffer
-        rescue IO::WaitReadable
-          nil
         end
       end
     end
