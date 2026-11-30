@@ -10,10 +10,14 @@
           game: Gemstone
           tags: bounty, adventure's guild, advguild, bounties
       required: Lich >= 5.26.0
-       version: 2.0.0
+       version: 2.0.1
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v2.0.1 (2026-11-30)
+    - fix: with Keep Hunting and Pause for Experience both on (the setup window allows one, the
+      command line both), a finished task stops the hunt once the mind is full, as before the
+      move to libeo; the hunt never stopped for the turn-in
   v2.0.0 (2026-11-30)
     - carries the changes of the WebUI setup pull request (elanthia-online/scripts#2579)
     - needs Lich 5.26.0 or later; the setup window is a Lich WebUI page
@@ -1496,7 +1500,9 @@ module EBounty
         mind_needed: EBounty.data.settings[:exp_pause] ? fried : 100,
         count_mind: [fried, 100].min,
         extra_skin: EBounty.data.settings[:extra_skin].to_i,
-        keep_hunting: EBounty.data.settings[:keep_hunting] ? true : false
+        # with Pause for Experience on, the rule completes on the mind alone, as it always has:
+        # a mind at 101% is saturated, which Keep Hunting would never let complete
+        keep_hunting: EBounty.data.settings[:keep_hunting] && !EBounty.data.settings[:exp_pause] ? true : false
       )
       UserVars.op['bounty_eval'] = %q{EBounty.data.bounty_rule.complete?(bounty_text: checkbounty, mind_percent: @CORRECT_PERCENT_MIND.to_i, bandit: $bigshot_bandits ? true : false, saturated: checkmind == 'saturated', cooldown: Effects::Cooldowns.to_h.include?('Next Bounty'), containers: EBounty.data.containers, npcs: GameObj.npcs, hidden: hidden?)}
 
