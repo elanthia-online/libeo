@@ -261,17 +261,16 @@ RSpec.describe EO::Coordination::Operations do
     expect(client.result(request_id: 'tick-bound')[:payload][:state]).to eq('running')
   end
 
-  it 'requires the exact owner thread for take, settlement and endpoint lifecycle' do
+  it 'requires the exact owner thread for start, take and settlement' do
     client.submit(request_id: 'owner-only', operation: 'hold')
     errors = Queue.new
     thread = Thread.new do
-      %i[start next settle close].each do |operation|
+      %i[start next settle].each do |operation|
         begin
           case operation
           when :start then grant.start
           when :next then grant.next_request(owner_tick: 1)
           when :settle then grant.settle(request_id: 'owner-only', owner_tick: 1, outcome: :failed)
-          when :close then grant.close
           end
         rescue StandardError => e
           errors << e
@@ -280,8 +279,21 @@ RSpec.describe EO::Coordination::Operations do
     end
     thread.join
 
-    expect(4.times.map { errors.pop }).to all(be_a(ThreadError))
+    expect(errors.size).to eq(3)
+    expect(3.times.map { errors.pop }).to all(be_a(ThreadError))
     expect(grant.next_request(owner_tick: 1)[:request_id]).to eq('owner-only')
+  end
+
+  it 'closes from another thread, as a killed script does in before_dying, and stops listening' do
+    expect(grant.start).to be(true)
+    port = grant.descriptor[:port]
+    TCPSocket.new('127.0.0.1', port).close
+
+    expect(Thread.new { grant.close }.value).to be_nil
+    expect(grant.revoked?).to be(true)
+    expect(grant.descriptor).to be_nil
+    expect { TCPSocket.new('127.0.0.1', port) }.to raise_error(SystemCallError)
+    expect(grant.start).to be(false)
   end
 
   it 'rejects invalid client receipts rather than trusting transport data' do

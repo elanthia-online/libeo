@@ -179,7 +179,8 @@ module EO
 
       # Owner-side grant and bounded receipt store. The network handler may
       # reserve and submit work, but only #next_request, #settle and
-      # #finish_cleanup cross the owner-thread seam.
+      # #finish_cleanup cross the owner-thread seam. #revoke and #close stop
+      # the grant from any thread.
       class Grant
         # @param session [#identity] current native coordination Session
         # @param peer [Hash] exact granted peer identity
@@ -368,11 +369,13 @@ module EO
           "#<#{self.class.name} #{@identity[:character]} to #{@peer[:character]}>"
         end
 
-        # Owner-thread endpoint teardown. Callers must settle/clean exact local
-        # work before treating closure as a successful handoff.
+        # Endpoint teardown, from any thread: Lich runs a script's
+        # before_dying on a thread of its own, and a grant that could only be
+        # closed by its owner was left listening when its script was killed.
+        # Callers must settle/clean exact local work before treating closure
+        # as a successful handoff.
         # @return [nil]
         def close
-          assert_owner!
           server = @mutex.synchronize do
             revoke_locked('grant_closed')
             @retired = true

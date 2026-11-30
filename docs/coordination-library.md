@@ -144,8 +144,9 @@ lost instead of converting it to success or failure. Omitting `cleanup` from
 4. Admit an operation separately from executing it; only the local owner acts.
 5. On reconnect, replacement, stale input, or an exception, withdraw readiness
    and reconcile any running receipt truthfully.
-6. In an owner-thread `ensure`, close grants, projections, and the session. Do
-   not duplicate Lich's Script child registry, teardown, or execution guards.
+6. In an `ensure` or in `before_dying`, close grants, projections, and the
+   session; `close` works from any thread, the one Lich runs `before_dying` on
+   included. Do not duplicate Lich's Script child registry, teardown, or execution guards.
 
 ## Verification
 
