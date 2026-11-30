@@ -23,6 +23,7 @@ RSpec.describe 'EO.require' do
     expect { EO.require('99.0.0') }.to raise_error(EO::VersionError, /older than 99.0.0/)
     expect(messages.first).to include('error')
     expect(messages.first.last).to include('needs libeo 99.0.0')
+    expect(messages.first.last).to include(';lich5-update --update-gem=elanthia-online/libeo')
   end
 
   it 'refuses a script built against a version no longer supported' do
