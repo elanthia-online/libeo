@@ -76,6 +76,26 @@ Each is as it stands on the library. Where one behaves differently from its
 copy in `elanthia-online/scripts`, it is listed in
 [docs/behaviour-changes.md](docs/behaviour-changes.md).
 
+### Trying them during the beta
+
+The gem installs the library only. Until these versions replace the ones in
+`elanthia-online/scripts`, get a script by hand:
+
+1. Add libeo as above.
+2. Download the script from `scripts/` here and save it in Lich's
+   `scripts/custom/` folder (make the folder if it is not there).
+3. Run it as usual, `;eloot`. Lich says `custom/eloot active` when it is the
+   copy from `custom/` that started.
+
+It goes in `custom/` and not in `scripts/` because Lich's updater keeps
+`scripts/` in step with `elanthia-online/scripts`: at the next login it would
+put the released version back over a copy saved there, `ewaggle.lic` for
+everyone and any other script you track. Lich never writes to `custom/`, and
+runs a script from there ahead of one of the same name in `scripts/`.
+
+A copy in `custom/` does not update itself; download it again for a newer
+one. To go back to the released script, delete the copy.
+
 ## Developing
 
 ```
