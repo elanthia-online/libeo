@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.4')
-    EO.require('0.62.4')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.5')
+    EO.require('0.62.5')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,13 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.62.4
+       version: 0.62.5
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.62.5 (2026-11-30)
+    - change: a script that needs a newer libeo says to update it with
+      ;lich5-update --update-gem=elanthia-online/libeo; it pointed at ;repo and ;jinx
   v0.62.4 (2026-11-30)
     - bugfix: the ListSettingsForm setup window (eloot, ebounty) ignores a window that closed before a list's
       selection was cleared, and uses the form as Lich ships it when the methods it wraps are not there

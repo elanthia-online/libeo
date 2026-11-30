@@ -8,7 +8,7 @@
 # library and scripts see. (A script body is evaluated inside Lich::Common,
 # which is why libeo.lic itself never opens the module.)
 module EO
-  VERSION = '0.62.4'.freeze
+  VERSION = '0.62.5'.freeze
 
   # The lowest version a caller may name that this library still serves. Raise it
   # when an API is removed, so a script built against the removed API fails at
@@ -29,7 +29,7 @@ module EO
     want = Gem::Version.new(wanted.to_s)
     caller_name = defined?(Script) && Script.current&.name || 'script'
     if want > have
-      Lich::Messaging.msg('error', "#{caller_name} needs libeo #{wanted} but #{VERSION} is installed. Update libeo (;repo download libeo or ;jinx).")
+      Lich::Messaging.msg('error', "#{caller_name} needs libeo #{wanted} but #{VERSION} is installed. Update it with ;lich5-update --update-gem=elanthia-online/libeo")
       raise VersionError, "libeo #{VERSION} is older than #{wanted} required by #{caller_name}"
     elsif want < Gem::Version.new(OLDEST_SUPPORTED)
       Lich::Messaging.msg('error', "#{caller_name} was built against libeo #{wanted}, which #{VERSION} no longer supports. Update #{caller_name}.")

@@ -12,32 +12,37 @@ Needs Lich 5.22.0 or later.
 
 ## For players
 
-A script that needs libeo says so when it starts. Install it the way you get
-any script:
+A script that needs libeo says so when it starts. On Lich 5.25.0 or later,
+add it once:
 
 ```
-;repo download libeo
+;lich5-update --add-gem=elanthia-online/libeo
 ```
 
-or download `libeo-<version>.gem` from the
+Lich installs the latest release, and a newer one when you log in after it
+comes out. `;lich5-update --gems` lists what is installed;
+`;lich5-update --update-gem=elanthia-online/libeo` updates now, and
+`;lich5-update --remove-gem=elanthia-online/libeo` stops following it.
+
+On an older Lich, download `libeo-<version>.gem` from the
 [releases](https://github.com/elanthia-online/libeo/releases) and run:
 
 ```
-gem install libeo-<version>.gem
+gem install ./libeo-<version>.gem
 libeo install            # copies libeo.lic and eo/ into Lich's scripts/
 libeo doctor             # what is installed and whether it is intact
 libeo uninstall
 ```
 
 The installer finds Lich from `--lich-dir PATH`, the `LICH_DIR` environment
-variable, or the usual install places. An upgrade removes the files a newer
-version no longer has.
+variable, or the usual install places. Either way, an upgrade removes the
+files a newer version no longer has.
 
 ## For script authors
 
 ```ruby
 Script.loadlib('libeo')   # once per session
-EO.require('0.62.4')      # the version the script was built against
+EO.require('0.62.5')      # the version the script was built against
 ```
 
 `EO.require` stops the script with a clear message when the installed libeo
