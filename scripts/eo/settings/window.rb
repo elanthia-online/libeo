@@ -70,18 +70,22 @@ module EO
         (digits.zero? ? value.round : value.to_f.round(digits)).clamp(0, max)
       end
 
+      # Close the window without saving.
       def cancel
         @form.close
       end
 
+      # @return [Hash] the slot option, empty for none
       def place(slot)
         slot ? { slot: slot } : {}
       end
 
+      # @return [Hash] the tooltip option, empty for none
       def tip_for(tip)
         tip ? { tooltip: tip } : {}
       end
 
+      # @return [Hash] the placeholder option, empty for none
       def hint_for(hint)
         hint ? { placeholder: hint } : {}
       end
@@ -136,10 +140,18 @@ module EO
                                        props: { size: [900, 820], viewport: true })
       end
 
+      # The checkbox key for one value of a MEMBERS setting.
+      #
+      # @return [Symbol]
       def member_key(key, value)
         :"#{key}-#{value.to_s.tr(' ', '_')}"
       end
 
+      # The window's field definitions: each shown key by its kind (spin,
+      # select, checkbox, text), and a checkbox per MEMBERS value. LISTS are
+      # left to the form's lists.
+      #
+      # @return [Array<Hash>]
       def fields
         consts = self.class
         list = shown_keys.reject { |key| consts::LISTS.include?(key) || consts::MEMBERS.key?(key) }.map do |key|
@@ -160,6 +172,9 @@ module EO
         list
       end
 
+      # The settings as the window's starting values.
+      #
+      # @return [Hash]
       def form_values
         consts = self.class
         shown_keys.each_with_object({}) do |key, values|
@@ -221,10 +236,14 @@ module EO
           clear_after_add: true }
       end
 
+      # @return [Array<Hash>] the draft list as table rows
       def list_rows(key)
         @drafts[key].map { |entry| { 'entry' => entry.to_s } }
       end
 
+      # Add a typed entry to a draft list, unless empty, refused or there.
+      #
+      # @return [void]
       def add_entry(key, text)
         text = text.to_s.strip
         return if text.empty?
@@ -236,6 +255,8 @@ module EO
         @status = ''
       end
 
+      # @param index [Integer] the row
+      # @return [void]
       def delete_entry(key, index)
         @drafts[key].delete_at(index)
         sort_list(key, @drafts[key])
@@ -247,6 +268,9 @@ module EO
         @refs[key] = @field.call(ui, key, **props)
       end
 
+      # Draw a checkbox, disabled when off or unavailable.
+      #
+      # @param on [Hash, nil] its events, else check_events
       def render_check(ui, key, label, slot: nil, off: false, tip: nil, on: nil)
         events = on ? { on: on } : check_events(key)
         control(ui, key, label: label, disabled: off || unavailable?(key), **place(slot), **tip_for(tip), **events)
@@ -264,6 +288,7 @@ module EO
         end
       end
 
+      # Draw a text box.
       def render_entry(ui, key, label = nil, slot: nil, off: false, tip: nil, hint: nil)
         control(ui, key, **(label ? { label: label } : {}), disabled: off, **place(slot), **tip_for(tip), **hint_for(hint))
       end
@@ -277,10 +302,12 @@ module EO
         end
       end
 
+      # Draw a spin box.
       def render_spin(ui, key, label, slot: nil, off: false, tip: nil)
         control(ui, key, label: label, **off_for(off), **place(slot), **tip_for(tip))
       end
 
+      # Draw a select.
       def render_select(ui, key, label, slot: nil, off: false, tip: nil)
         control(ui, key, label: label, **off_for(off), **place(slot), **tip_for(tip))
       end
@@ -299,6 +326,7 @@ module EO
         end
       end
 
+      # Draw the footer: the status and note, Cancel, and Save & Close.
       def render_footer(ui, save)
         setup = self
         script = self.class::PAGE_ID.sub(/-setup\z/, '')
@@ -316,6 +344,9 @@ module EO
       # A field definition of the script's own for +key+, or nil for the usual one.
       def field_for(_key) = nil
 
+      # The EXCLUSIVE group a checkbox belongs to.
+      #
+      # @return [Object, nil]
       def exclusive_for(key) = self.class::EXCLUSIVE[key]
 
       # A text box's value as shown.
@@ -324,6 +355,9 @@ module EO
       # The settings as normalize built them, for rules across fields.
       def finish(result) = result
 
+      # A list's table columns.
+      #
+      # @return [Array<Hash>]
       def list_columns(_key) = [{ key: 'entry', label: 'Entry', expand: true }]
 
       def list_headers?(_key) = false
@@ -331,6 +365,7 @@ module EO
       # false refuses an entry; set @status to say why.
       def accept_entry?(_key, _text) = true
 
+      # Order a draft list in place after Add or Delete: unique and sorted.
       def sort_list(_key, list)
         list.uniq!
         list.sort_by!(&:to_s)
@@ -342,6 +377,9 @@ module EO
       # A checkbox's events when the caller gives none.
       def check_events(_key) = {}
 
+      # Label and box widths for render_inline_entry.
+      #
+      # @return [Array<Integer>]
       def inline_weights = [1, 2]
     end
   end

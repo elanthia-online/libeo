@@ -153,6 +153,9 @@ module EO
     # @api private
     def brooch?(obj) = !obj.nil? && obj.noun.to_s =~ NOUN && obj.name.to_s =~ NAME
 
+    # The containers Lich has contents for, by id, where find looks last.
+    #
+    # @return [Hash{String => Array<GameObj>}]
     # @api private
     def containers = GameObj.containers.to_h
 

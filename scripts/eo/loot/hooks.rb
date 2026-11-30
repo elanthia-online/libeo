@@ -165,6 +165,7 @@ module EO
 
       # The ready list keys eloot adds, and the stow list keys.
       SKIN_KEYS = %i[skin_weapon skin_weapon_blunt skin_sheath skin_sheath_blunt].freeze
+      # The settings keys of the overflow containers.
       OVERFLOW_KEY = /\Aoverflow_container/
 
       # eloot's set_inventory for the lists: the treasure flags off, Lich's

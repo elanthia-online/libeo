@@ -40,6 +40,12 @@ module EO
         nil
       end
 
+      # The worst of the wounds then scars over every area: major before
+      # minor, a severed limb or missing eye before scars.
+      #
+      # @param skip [Array<String>]
+      # @param skip_scars [Boolean]
+      # @return [String, nil]
       # @api private
       def general_type(skip, skip_scars)
         areas = AREAS - skip
@@ -52,6 +58,12 @@ module EO
         nil
       end
 
+      # As general_type, but only the arms, and with spellcast also the head,
+      # eyes and nerves.
+      #
+      # @param skip [Array<String>]
+      # @param spellcast [Boolean] false for a bow: arms only
+      # @return [String, nil]
       # @api private
       def casting_type(skip, spellcast)
         arms = %w[leftArm leftHand rightArm rightHand]

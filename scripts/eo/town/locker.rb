@@ -7,12 +7,14 @@ module EO
   module Locker
     module_function
 
+    # Rounds of trying the booths before giving up, and the seconds between (eloot's locker wait).
     MAX_PASSES = 6
     PASS_WAIT = 10
     ELSEWHERE = /your locker isn't here/i
     INFO = /Your locker is currently located in (.+?)\./i
     DEBT = /pay off (your|that) debt/i
     OWED = /In the back of your mind you remember you owe a debt of ([\d,]+) silver/
+    # The noun of what leads in to the lockers.
     WAY = /^(?:opening|curtain|tapestry)$/
 
     # Names for the same place: "the town of Kraken's Fall" and "Kraken's

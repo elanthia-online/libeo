@@ -8,6 +8,7 @@ module EO
     module Traps
       module_function
 
+      # SEARCH or DISARM tries, all within DEADLINE seconds.
       ATTEMPTS = 3
       DEADLINE = 20
       # Every answer to SEARCH and to DISARM APPARATUS, so a result that is
@@ -15,6 +16,7 @@ module EO
       SEARCH = /d100: |You don't find anything of interest here|You can't see well enough to search around/
       DISARM = /d100: |You want to disarm what\?|You can't see well enough/
       RASH_GONE = /You no longer feel so defenseless and the rash seems to disappear\./
+      # The Sanctum vat room.
       VAT_UID = 4216054
 
       # SEARCH for a hive trap in the room it went off in, until it is found

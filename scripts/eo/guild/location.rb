@@ -12,6 +12,8 @@ module EO
       # cap become boundaries so the crawler does not wander past them.
       MAX_ROOMS = 100
 
+      # A resolved location: its room ids, the start room's id, and the
+      # boundary ids (as strings) the crawler must not pass.
       Area = Struct.new(:rooms, :start, :boundaries, keyword_init: true)
 
       # @param name [String] the location as the task names it ("Old Logging Road")

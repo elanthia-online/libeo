@@ -5,6 +5,7 @@ module EO
   # default, else the overflow bags in number order, past the bags known
   # to be full. One per script; it keeps which bags filled up.
   class Stow
+    # The settings keys of the overflow containers, with their number.
     OVERFLOW = /\Aoverflow_container_?(\d*)\z/
     # Seconds a bag counts as "just opened": one found closed again inside
     # them closed itself.

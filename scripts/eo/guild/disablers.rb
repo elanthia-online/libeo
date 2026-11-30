@@ -46,6 +46,7 @@ module EO
         709 => /\b(?:glacei|griffin|grifflet|elemental)\b/,
         201 => /\b(?:grimswarm|construct)\b/,
       }.freeze
+      # Spells dropped against several targets when any creature here shrugs them off.
       MULTI_TARGET_EXCLUSIONS = { 410 => /\b(?:glacei|wraith|elemental|cold guardian)\b/ }.freeze
 
       # A creature already out of the fight needs no disabling.
@@ -65,7 +66,7 @@ module EO
         end
       end
 
-      # @param num [Integer]
+      # @param entry [Hash] a disabler table entry
       # @return [Boolean] whether the spell can reach every target
       def multi_target?(entry)
         case entry[:single_target]

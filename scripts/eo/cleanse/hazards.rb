@@ -29,12 +29,28 @@ module EO
         end
       end
 
+      # The cloud in the room's loot (the acidic mist only with a breeze known), skipping refused ids.
+      #
+      # @param bad [#include?] refused ids
+      # @return [GameObj, nil]
       def cloud(bad) = find(:cloud, GameObj.loot.to_a, bad, breeze: !Cleanse.spell(:breeze).nil?)
 
+      # The magic globe in the room's loot, skipping refused ids.
+      #
+      # @param bad [#include?] refused ids
+      # @return [GameObj, nil]
       def globe(bad) = find(:globe, GameObj.loot.to_a, bad)
 
+      # The runestone in the room's loot, skipping refused ids.
+      #
+      # @param bad [#include?] refused ids
+      # @return [GameObj, nil]
       def runestone(bad) = find(:runestone, GameObj.loot.to_a, bad)
 
+      # The web in the room's loot, skipping refused ids.
+      #
+      # @param bad [#include?] refused ids
+      # @return [GameObj, nil]
       def web(bad) = find(:web, GameObj.loot.to_a, bad)
 
       # @return [Boolean] Spell Cleave or Spell Thieve can be used now

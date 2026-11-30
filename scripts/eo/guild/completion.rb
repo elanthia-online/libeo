@@ -64,6 +64,13 @@ module EO
         loose + bundled(bundles, hidden: hidden, tally: tally)
       end
 
+      # The skins in the bundles: the tally's count when it has one, else a
+      # MEASURE of each (none while hidden, which counts 0 without a tally).
+      #
+      # @param bundles [Array<GameObj>]
+      # @param hidden [Boolean]
+      # @param tally [BundleTally, nil]
+      # @return [Integer]
       # @api private
       def bundled(bundles, hidden:, tally:)
         return 0 if bundles.empty?

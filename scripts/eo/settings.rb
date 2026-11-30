@@ -124,6 +124,9 @@ module EO
       end
     end
 
+    # Freeze a value and every hash and array inside it.
+    #
+    # @return [Object] value
     # @api private
     def self.deep_freeze(value)
       case value
@@ -176,6 +179,9 @@ module EO
       nil
     end
 
+    # Warn the user, when Lich is there to show it.
+    #
+    # @param text [String]
     # @api private
     def self.notify(text)
       Lich::Messaging.msg('warn', "libeo: #{text}") if defined?(Lich::Messaging)

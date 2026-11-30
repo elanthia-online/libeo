@@ -150,6 +150,11 @@ module EO
       item.children.empty? ? :nothing : :listed
     end
 
+    # For a container the inventory does not carry: open it and look in,
+    # so Lich lists its contents.
+    #
+    # @param container [GameObj]
+    # @return [Symbol] :listed, :nothing or :unknown
     # @api private
     def ensure_open_unseen(container)
       return :listed if listed?(container)

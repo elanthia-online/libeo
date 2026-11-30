@@ -45,6 +45,10 @@ module EO
         entry[:id]
       end
 
+      # Forget a remembered disarm.
+      #
+      # @param id [String] as add returned it
+      # @return [void]
       def remove(id)
         LOCK.synchronize { UserVars.last_disarm = list.reject { |entry| entry[:id] == id } }
       end
@@ -123,6 +127,10 @@ module EO
         cast
       end
 
+      # STOP each spell, as cast returned them.
+      #
+      # @param spells [Array<Integer>]
+      # @return [Array<Integer>] spells
       def stop(spells) = spells.each { |num| fput "stop #{num}" }
 
       # With 218 up, the spirit servant recovers it.

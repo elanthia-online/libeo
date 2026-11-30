@@ -12,6 +12,7 @@ module EO
     # locksmith pool and nothing else; the nearest pawnshop on the map is
     # Icemule's, a continent away.
     HINTERWILDS_UID = 7503205
+    # Shops the Hinterwilds lacks, so a trip for one leaves the area.
     HINTERWILDS_ONLY = /collect|pawnshop|consignment|chronomage/
 
     # Crossing one of these means leaving the region: the ferry, the mine
@@ -33,6 +34,7 @@ module EO
       7133026,  # Portmaster - Icemule Trace
     ].freeze
 
+    # The locksmith pool worker's usual nouns, when the room has no meta:boxpool:npc tag.
     POOL_WORKERS = %w[worker trickster Jahck woman attendant gnome merchant dwarf].freeze
 
     # @param room [Room, nil]
@@ -184,6 +186,11 @@ module EO
       :done
     end
 
+    # Warn that a bank trip went wrong, and say how.
+    #
+    # @param outcome [Symbol] returned as is
+    # @param text [String]
+    # @return [Symbol] outcome
     # @api private
     def bank_failed(outcome, text)
       Lich::Messaging.msg('warn', " #{text}")
