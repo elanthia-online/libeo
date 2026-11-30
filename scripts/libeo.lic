@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.7')
-    EO.require('0.65.7')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.8')
+    EO.require('0.65.8')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.7
+       version: 0.65.8
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.8 (2026-11-30)
+    - bugfix: EO::Locksmith::Pool.give answers :deposited when the worker takes the box, not on the first
+      answer's total; a confirm that went unanswered was counted as a box in the pool and its total as paid.
+      A box with no fee is :deposited for the tip recorded. "Why don't you try that again with a box in your
+      right hand?" ends the give at once with :none
   v0.65.7 (2026-11-30)
     - bugfix: EO::Locksmith::Pool.depth leaves out the boxes that are ready to be returned. Their line in
       the pool's list is a link as the list is read, which the pattern did not match, so they counted as

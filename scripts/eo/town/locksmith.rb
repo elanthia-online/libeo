@@ -85,7 +85,12 @@ module EO
 
       FULL = 100
       LIST_HEADER = /here's the list of boxes we have for you\.|You haven't given us any boxes to be worked on\./
-      GIVE = /You want a locksmith|You don't have|takes your|already holding as many boxes|already (unlocked|open)/
+      # The worker has the box: the answer to the confirming GIVE, with the
+      # tip recorded and, since February 2026, the fee collected.
+      TAKEN = /^.+ takes your [\w -]+ and says, "Your tip of ([\d,]+) silvers? has been recorded(?:, and the [\d,]+ silver fee has been collected)?\.  We'll get someone on that right away\."$/
+      # GIVE with no box in the right hand.
+      NO_BOX = /^.+ says, "Why don't you try that again with a box in your right hand\?"$/
+      GIVE = Regexp.union(/You want a locksmith|You don't have|takes your|already holding as many boxes|already (unlocked|open)/, NO_BOX)
       # A box of the pool's list that can be asked back. The list is read with
       # its tags, where RETURNED is a link; reget gives the line without them.
       READY = /^\s+It is ready to be (?:<d cmd='ASK \w+ TO RETURN'>RETURNED<\/d>|RETURNED)\.$/
@@ -158,22 +163,26 @@ module EO
       #
       # @param worker [GameObj]
       # @param tip [String, Integer] a silver amount, optionally "N PERCENT"
-      # @return [Given] outcome :deposited (with the silver), :short (not
+      # @return [Given] outcome :deposited (with the silver: the total the
+      #   first answer names, else the tip the worker recorded), :short (not
       #   enough silver), :full (the pool is holding as many as it will),
-      #   :already_open (the box needs no locksmith), or :none
+      #   :already_open (the box needs no locksmith), or :none (the worker did
+      #   not take it: no box in the right hand, or no answer)
       def give(worker, tip)
-        outcome = Given.new(outcome: :none)
+        total = nil
         2.times do |i|
           result = dothistimeout("give ##{worker.id} #{tip}#{i.zero? ? '' : ' confirm'}", 3, GIVE)
           case result
-          when /totaling ([\d,]+) silvers?/ then outcome = Given.new(outcome: :deposited, silver: Regexp.last_match(1).delete(',').to_i)
-          # the refusal comes after the first answer's total, which is not a deposit
+          # the first answer's total is what will be paid, not a deposit: the box is in when the worker takes it
+          when /totaling ([\d,]+) silvers?/ then total = Regexp.last_match(1).delete(',').to_i
+          when TAKEN then return Given.new(outcome: :deposited, silver: total || Regexp.last_match(1).delete(',').to_i)
           when /You don't have (?:that much|enough silver on you!)/ then return Given.new(outcome: :short)
           when /already holding as many boxes/ then return Given.new(outcome: :full)
           when /already (unlocked|open)/ then return Given.new(outcome: :already_open)
+          when NO_BOX then break
           end
         end
-        outcome
+        Given.new(outcome: :none)
       end
 
       # Ask for one box back.

@@ -23,11 +23,24 @@ RSpec.describe EO::Locksmith::Pool, 'on real locksmith pool lines' do
 
   describe 'GIVE' do
     ['open a <a exist="393693867"', 'You want a locksmith to open an <a', '500 silvers has been recorded.  We',
-     "You don't have enough silver on you!"].each do |text|
+     "You don't have enough silver on you!", 'try that again with a box in your right hand'].each do |text|
       it "ends the answer on #{text.inspect}, raw or stripped" do
         expect(line(text)).to match(pool::GIVE)
         expect(GameText.stripped(line(text))).to match(pool::GIVE)
       end
+    end
+  end
+
+  describe 'TAKEN and NO_BOX' do
+    it 'are the whole line, with or without the fee, and not those words in other text' do
+      taken = ['500 silvers has been recorded.  We', 'silver fee has been collected'].map { |text| GameText.stripped(line(text)) }
+      expect(taken).to all(match(pool::TAKEN))
+      expect(taken.map { |text| text[pool::TAKEN, 1] }).to eq(%w[500 300])
+      expect("Someone says, \"#{taken.first}\"").not_to match(pool::TAKEN)
+      expect("#{taken.first} Extra.").not_to match(pool::TAKEN)
+      no_box = GameText.stripped(line('try that again with a box in your right hand'))
+      expect(no_box).to match(pool::NO_BOX)
+      expect("#{no_box} Extra.").not_to match(pool::NO_BOX)
     end
   end
 
@@ -43,9 +56,25 @@ RSpec.describe EO::Locksmith::Pool, 'on real locksmith pool lines' do
     end
 
     # Every box has had a fee since February 2026; this January answer had none.
-    it 'leaves a box with no fee (a January answer) at :none' do
+    it 'calls a box with no fee (a January answer) deposited, for the tip the worker recorded' do
       answers('open a <a exist="393693867"', '500 silvers has been recorded.  We')
+      expect(pool.give(worker, 500)).to have_attributes(outcome: :deposited, silver: 500)
+    end
+
+    it 'does not call a box deposited on the first answer alone: the worker has to take it' do
+      sent = []
+      first = GameText.stripped(line('totaling 2,657'))
+      allow(pool).to receive(:dothistimeout) { |command, *| (sent << command) && (sent.size == 1 ? first : nil) }
+      expect(pool.give(worker, '3 percent')).to have_attributes(outcome: :none, silver: nil)
+      expect(sent).to eq(['give #300301 3 percent', 'give #300301 3 percent confirm'])
+    end
+
+    it 'stops at once, without confirming, when there is no box in the right hand' do
+      sent = []
+      no_box = GameText.stripped(line('try that again with a box in your right hand'))
+      allow(pool).to receive(:dothistimeout) { |command, *| (sent << command) && no_box }
       expect(pool.give(worker, 500).outcome).to eq(:none)
+      expect(sent).to eq(['give #300301 500'])
     end
 
     it 'calls "You don\'t have enough silver on you!" short, though the first answer gave a total' do
