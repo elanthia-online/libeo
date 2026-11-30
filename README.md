@@ -37,7 +37,7 @@ version no longer has.
 
 ```ruby
 Script.loadlib('libeo')   # once per session
-EO.require('0.62.3')      # the version the script was built against
+EO.require('0.62.4')      # the version the script was built against
 ```
 
 `EO.require` stops the script with a clear message when the installed libeo

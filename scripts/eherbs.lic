@@ -13,8 +13,14 @@
       contributors: Tillmen, Tysong, Doug, Rinualdo, Xanlin, Deysh
               game: Gemstone
               tags: healing, herbs
-          requires: Lich >= 5.22.0
-           version: 2.6.2
+          requires: Lich >= 5.26.0
+           version: 3.0.0
+  3.0.0 (2026-11-30)
+    - carries the changes of the eherbs WebUI pull request (elanthia-online/scripts#2587)
+    - the header asks for Lich 5.26.0, as upstream eherbs 3.0.0 does
+    - ;eherbs setup on Lich older than 5.26.0 says to update Lich; under --no-gui it says
+      there is no window; the command line still works on older Lich
+    - fix: changing only the herb sack in setup now re-detects a Survivalist's Kit
   2.6.2 (2026-11-29)
     - fix: with no herbalist in reach (a ship with no route to FWI), stock and fill stop
       before the bank, and --buy heals from what you carry; it withdrew silver and then could
@@ -1502,20 +1508,22 @@ module EHerbs
     Setup.new(EHerbs.load_eherbs_settings).list
     exit
   elsif Script.current.vars[1] == 'setup'
-    if Setup.available?
+    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+      respond %q( EHerbs setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;eherbs help).)
+    elsif !Setup.available?
+      respond %q( EHerbs setup has no window while Lich runs with --no-gui; the command-line options still work (;eherbs help).)
+    else
       old_settings = EHerbs.data
       redetect_survival_kit = false
       Setup.new(EHerbs.load_eherbs_settings).start
       EHerbs.save_eherbs_settings(EHerbs.data)
-      [:herb_sack, :stock, :distiller].each do |key|
+      [:herb_container, :stock, :distiller].each do |key|
         if old_settings[key] != EHerbs.data[key]
           redetect_survival_kit = true
           break
         end
       end
       Utility.determine_survival_kit(Utility.find_herbsack) if redetect_survival_kit && !old_settings[:survival_kit].nil?
-    else
-      respond ' EHerbs setup needs the Lich WebUI. Please use the command line (;eherbs help).'
     end
     exit
   elsif Script.current.vars[1].downcase == 'set' && Script.current.vars[2].downcase == 'herbsack'

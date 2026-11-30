@@ -13,17 +13,17 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (2.15.0) | 2.18.11 | #52, #54, #65, #68 |
-| ebounty | PR #2579 (1.13.0) | 1.16.3 | #51, #56 |
-| ewaggle | PR #2580 (2.2.0) | 2.5.1 | #47, #55 |
-| eherbs | PR #2587 (2.3.0) | 2.6.2 | #49, #59, #68 |
-| ecleanse | PR #2588 (2.4.0) | 2.7.1 | #48, #58 |
+| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.0 | #52, #54, #65, #68, #72 |
+| ebounty | PR #2579 (2.0.0) | 2.0.0 | #51, #56, #72 |
+| ewaggle | PR #2580 (3.0.0) | 3.0.0 | #47, #55, #72 |
+| eherbs | PR #2587 (3.0.0) | 3.0.0 | #49, #59, #68, #72 |
+| ecleanse | PR #2588 (3.0.0) | 3.0.0 | #48, #58, #72 |
 | echild | main (1.20.4) | 1.23.2 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.0 | #46, #56 |
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
-since that is the version these were built from. The library is libeo 0.62.3. Its own PRs
+since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.62.4. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -67,6 +67,10 @@ because they are the design of the library and not accidents of the move.
    a script that calls `Script.require_lich_version!` stops itself at start: eloot, ebounty,
    ewaggle and ecleanse do. eherbs, echild, escortgo2 and ewander do not, and libeo.lic
    does not when it loads, so on an older Lich nothing stops those four at start.
+   With the WebUI PRs at 3.0.0 (ebounty 2.0.0), eloot, ebounty, ewaggle, eherbs and ecleanse
+   say 5.26.0, the Lich that ships the WebUI, as upstream does. eloot and ebounty stop below
+   it at start, as upstream's do; ewaggle and ecleanse check 5.22.0 at start, so their command
+   line runs on an older Lich; eherbs checks nothing.
 2. **One set of command helpers.** Each script had its own `get_command`,
    `get_res` and `wait_rt`, with its own retry rules. They are `EO.command`,
    `EO.result` and `EO.settle` now. A script's debug setting no longer shows or
@@ -299,6 +303,7 @@ The setup window, command line, target handling and cast passes are unchanged.
 | 14 | Removed: `word_wrap`, `check_mana_col`, `check_mana_gos`, `check_mana_voln`, `col_move`, `safe_to_wrack` | removed | #47, #55 |
 | 15 | Debug line dropped from SPELL ACTIVE parsing | message | #55 |
 | 16 | A character the game does not answer SPELL ACTIVE for in time is skipped with a message (upstream cast every spell at them, as if they had none) | fix | #64 |
+| 17 | The check at start is Lich's `Script.require_lich_version!("5.22.0")`, where upstream 3.0.0 checks 5.9.0 itself: the casting code libeo gives it needs 5.22.0 | rule | #72 |
 
 ## eherbs
 
@@ -349,7 +354,7 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 41 | Deader on a living character prints "Healdown finished" and restores the hands | rule + message | #59 |
 | 42 | Deader and escort in-hand match by substring; free-hand messages reworded | message | #59 |
 | 43 | Healing a dead player ends on an unanswered pour or after 20 passes, saying so; bundling potions pours at most ten times and asks with a timeout (upstream repeated without end) | rule | #63 |
-| 44 | Lich minimum 5.9.0 -> 5.22.0; the old-Lich message is gone and nothing checks the version at start (see row 4) | rule | #49 |
+| 44 | Lich minimum 5.9.0 -> 5.22.0, and 5.26.0 with 3.0.0 as upstream; nothing checks the version at start (see row 4) | rule | #49, #72 |
 | 45 | With no herbalist the map can reach (FWI counts only for a premium account or a set trinket), `stock` and `fill` stop before the bank and `--buy` heals from the sack; upstream withdrew silver and then failed to walk to the herbalist | fix | #68 |
 
 ## ecleanse
