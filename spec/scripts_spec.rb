@@ -1,10 +1,14 @@
 # frozen_string_literal: true
 
 require_relative 'spec_helper'
+require_relative 'lic_calls'
 
 # The scripts cannot run outside Lich, but what they ask of the library can
-# be checked: every EO method a script names is one the library has, and the
-# version it requires is one this library satisfies.
+# be checked: every EO constant and method a script names is one the library
+# has, each call is one the method would take (how many arguments, which
+# keywords), and the version it requires is one this library satisfies and
+# the one its header names. Not checked: that the version required is new
+# enough for what the script calls; nothing records when a method arrived.
 RSpec.describe 'the scripts' do
   root = File.expand_path('../scripts', __dir__)
   scripts = Dir[File.join(root, '*.lic')].reject { |path| File.basename(path) == 'libeo.lic' }
@@ -28,6 +32,30 @@ RSpec.describe 'the scripts' do
           false
         end
         expect(missing.map { |const, method| "#{const}.#{method}" }).to be_empty
+      end
+
+      it 'names only constants the library has' do
+        constants, = LicCalls.read(path)
+        gone = constants.reject { |const, _line| Object.const_defined?(const) }
+        expect(gone.map { |const, line| "#{const} (line #{line})" }).to be_empty
+      end
+
+      it 'calls the library with arguments its methods take' do
+        _, calls = LicCalls.read(path)
+        expect(calls).not_to be_empty
+        refused = calls.filter_map do |call|
+          receiver = Object.const_get(call.const)
+          method = if call.name == :new && receiver.is_a?(Class)
+                     receiver.instance_method(:initialize)
+                   elsif receiver.respond_to?(call.name)
+                     receiver.method(call.name)
+                   end
+          why = method ? LicCalls.refusal(method, call) : 'no such method'
+          "#{call.const}.#{call.name} (line #{call.line}): #{why}" if why
+        rescue NameError
+          "#{call.const}.#{call.name} (line #{call.line}): no such constant"
+        end
+        expect(refused).to be_empty
       end
 
       it 'requires a libeo version this library is' do
