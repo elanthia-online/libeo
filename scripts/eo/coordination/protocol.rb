@@ -5,10 +5,11 @@ require_relative 'server'
 require_relative 'client'
 
 module EO
-  # Experimental, explicitly loaded. The observation protocol below is
-  # read-only; operations.rb, required last, adds the owner-settled requests
-  # and receipts. No runtime hooks or discovery registration occur on require
-  # or construction. The owner must publish a completed tick; transport
+  # Experimental. Loaded with the rest of the library, and does nothing
+  # until a script builds a publisher or a consumer. The observation protocol
+  # below is read-only; operations.rb, required last, adds the owner-settled
+  # requests and receipts. No runtime hooks or discovery registration occur on
+  # load or construction. The owner must publish a completed tick; transport
   # workers only read that frozen copy.
   module Coordination
     # Read-only observation protocol version.

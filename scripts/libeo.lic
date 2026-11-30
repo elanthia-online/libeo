@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.6')
-    EO.require('0.64.6')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.7')
+    EO.require('0.64.7')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.64.6
+       version: 0.64.7
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.64.7 (2026-11-30)
+    - bugfix: a second ;libeo in a session, as a script runs after an update, reads every file of the library
+      again. Four of EO::Coordination's files were only read the first time, so an update left its transport
+      and operations on the old code until Lich was restarted
   v0.64.6 (2026-11-30)
     - bugfix: libeo run before Lich knows the character no longer takes every e-script to have no settings
       for the rest of the session; a profile is read again once the character is known
@@ -529,14 +533,16 @@
 =end
 
 # The library's files, in the order they load: a file may use what an
-# earlier one defines.
+# earlier one defines. Every file is named here, the ones another file
+# requires as well: only a file loaded from this list is read again when
+# libeo is run a second time, after an update.
 parts = %w[
   version command messages travel/travel scripts help settings settings/words settings/table settings/window inventory/containers inventory/hands town/town inventory/items inventory/boxes inventory/stow loot loot/context loot/pickup loot/floor loot/pass loot/handler loot/hooks skinning skinning/pass town/selling town/locksmith town/locker inventory/hoard town/appraisal casting
   cleanse/tables cleanse/hazards cleanse/afflictions cleanse/disarms cleanse/traps
   herbs/table herbs/injuries herbs/doses herbs/sack herbs/heal herbs/shop
   guild/tables guild/policy guild/npcs guild/location guild/forage
   guild/taskmaster guild/assignments guild/guards guild/completion
-  guild/heirloom guild/escort_routes guild/escort guild/disablers guild/rescue travel/wander brooch travel/chain inventory/carry coordination/protocol coordination/discovery coordination/parser_projection
+  guild/heirloom guild/escort_routes guild/escort guild/disablers guild/rescue travel/wander brooch travel/chain inventory/carry coordination/bounded_frame coordination/server coordination/client coordination/protocol coordination/operations coordination/discovery coordination/parser_projection
 ]
 
 base = File.join(SCRIPT_DIR, 'eo')

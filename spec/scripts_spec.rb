@@ -76,6 +76,16 @@ RSpec.describe 'the scripts' do
   describe 'libeo.lic' do
     let(:text) { File.read(File.join(root, 'libeo.lic')) }
 
+    it 'loads every file of the library itself, so a second run reads each one again' do
+      parts = text[/^parts = %w\[(.*?)\]/m, 1].split
+      files = Dir[File.join(root, 'eo', '**', '*.rb')].map { |file| file.delete_prefix("#{File.join(root, 'eo')}/").delete_suffix('.rb') }
+      expect(files).not_to be_empty
+      expect(files - parts).to be_empty
+      expect(parts - files).to be_empty
+      expect(parts.uniq).to eq(parts)
+      expect(text).to match(/^  parts\.each \{ |part| load File\.join\(base, /)
+    end
+
     it 'has the header version of the library' do
       expect(text[/^\s*version:\s*([\d.]+)/, 1]).to eq(EO::VERSION)
     end
