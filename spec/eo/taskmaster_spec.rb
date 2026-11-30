@@ -127,4 +127,80 @@ RSpec.describe EO::Guild::Taskmaster do
     described_class.remove(EO::Guild::TaskPolicy.new(use_vouchers: false))
     expect(sent).to eq(['ask Taskmaster about removal'] * 2)
   end
+
+  describe 'a voucher after a removal' do
+    let(:allowed) { EO::Guild::TaskPolicy.new(use_vouchers: true) }
+
+    # The removal is two asks; anything after them is the voucher being spent.
+    def removal(policy, held: 1, boost: false, **options)
+      stub_const('Effects::Buffs', Class.new { define_singleton_method(:active?) { |name| boost && name == 'Bounty Boost' } })
+      allow(described_class).to receive(:vouchers).and_return(held)
+      @type = :cull
+      @bounty = 'tasked'
+      asks = 0
+      @after_ask = lambda do
+        asks += 1
+        (@type = :none) && (@bounty = 'none') if asks == 2
+        (@type = :cull) && (@bounty = 'new task') if asks == 4
+      end
+      sent.clear
+      described_class.remove(policy, **options)
+      sent.drop(2)
+    end
+
+    it 'is spent when the policy allows, one is held and no boost runs' do
+      expect(removal(allowed)).to eq(['ask Taskmaster about expediting'] * 2)
+    end
+
+    it 'is not spent when none is held' do
+      expect(removal(allowed, held: 0)).to be_empty
+    end
+
+    it 'is not spent while a Bounty Boost runs, which gives the next task for nothing' do
+      expect(removal(allowed, boost: true)).to be_empty
+    end
+
+    it 'is not spent when the caller only wants the task removed' do
+      expect(removal(allowed, voucher: false)).to be_empty
+      expect(described_class).not_to have_received(:vouchers)
+    end
+
+    it 'is not spent when the policy does not allow it' do
+      expect(removal(EO::Guild::TaskPolicy.new(use_vouchers: false))).to be_empty
+    end
+  end
+
+  describe 'what is held, read from the game' do
+    def answers(lines)
+      asked = []
+      allow(EO).to receive(:command) { |command, start, **| (asked << [command, start]) && lines }
+      asked
+    end
+
+    it 'counts the vouchers BOUNTY names' do
+      asked = answers([%q(<a exist="-10966483" noun="Nisugi">Nisugi</a>, your Adventurer's Guild information is as follows:),
+                       'You have 1,362 expedited task reassignment vouchers remaining.'])
+      expect(described_class.vouchers).to eq(1362)
+      expect(asked.first.first).to eq('bounty')
+      expect(%q(<a exist="-10966483" noun="Nisugi">Nisugi</a>, your Adventurer's Guild information is as follows:)).to match(asked.first.last)
+    end
+
+    it 'counts no vouchers when BOUNTY names none' do
+      answers([%q(<a exist="-10966483" noun="Nisugi">Nisugi</a>, your Adventurer's Guild information is as follows:)])
+      expect(described_class.vouchers).to eq(0)
+    end
+
+    it 'counts the Bounty Boosts BOOST INFO names' do
+      asked = answers([%q(<a exist="-10966483" noun="Nisugi">Nisugi</a>, your Login Rewards information is as follows:),
+                       %q(<d cmd='boost bounty'>Bounty Boosts</d>:                  35)])
+      expect(described_class.boosts).to eq(35)
+      expect(asked.first.first).to eq('boost info')
+      expect(%q(<a exist="-10966483" noun="Nisugi">Nisugi</a>, your Login Rewards information is as follows:)).to match(asked.first.last)
+    end
+
+    it 'counts no boosts when BOOST INFO names none' do
+      answers([%q(<a exist="-10966483" noun="Nisugi">Nisugi</a>, your Login Rewards information is as follows:)])
+      expect(described_class.boosts).to eq(0)
+    end
+  end
 end
