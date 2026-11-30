@@ -1,4 +1,4 @@
-# GSIV-Nisugi logs 2026-01: 01-01_00-21-51.xml:15850; 01-01_00-51-14.xml:6434,6635,7220; 01-17_14-23-00.xml:7461,7465; 01-07_16-35-17.xml:19832; 01-16_18-26-40.xml:16847; 01-14_15-39-46.xml:3987-4003 (pool list, a line naming another player left out)
+# GSIV-Nisugi logs 2026-01: 01-01_00-21-51.xml:15850; 01-01_00-51-14.xml:6434,6635,7220; 01-17_14-23-00.xml:7461,7465; 01-07_16-35-17.xml:19832; 01-16_18-26-40.xml:16847; 01-14_15-39-46.xml:3987-4003 (pool list, a line naming another player left out) 08-22_09-29-26.xml:330-347 (with the fee, since February);
 You want a locksmith to open a <a exist="393693867" noun="box">plain fel box</a> for 500 silvers.  Please <d cmd='GIVE scoundrel 500'>GIVE</d> the <a exist="393693867" noun="box">box</a> to <pushBold/>the <a exist="188831" noun="scoundrel">scoundrel</a><popBold/> again within 30 seconds to confirm.
 <pushBold/>The <a exist="300301" noun="attendant">attendant</a><popBold/> takes your chest and says, "Your tip of 500 silvers has been recorded.  We'll get someone on that right away."
 <pushBold/>The <a exist="300301" noun="attendant">attendant</a><popBold/> says, "Alright, here's your <a exist="393944944" noun="chest">tanik chest</a> back."
@@ -18,3 +18,5 @@ You want a locksmith to open an <a exist="237992236" noun="coffer">ornate bronze
      It is ready to be <d cmd='ASK attendant TO RETURN'>RETURNED</d>.
  5.  A scratched thanot strongbox.
      It is ready to be <d cmd='ASK attendant TO RETURN'>RETURNED</d>.
+You want a locksmith to open a <a exist="22328252" noun="chest">rune-incised cedar chest</a> for a tip of 300 silvers.  There is also a fee of 1,557 silvers due up front, totaling 1,857 silvers.  You will need that amount on you or in a local bank.
+<pushBold/>The <a exist="189834" noun="attendant">attendant</a><popBold/> takes your chest and says, "Your tip of 300 silvers has been recorded, and the 1,557 silver fee has been collected.  We'll get someone on that right away."

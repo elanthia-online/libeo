@@ -23,7 +23,7 @@ run in the game.**
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
-since that is the version these were built from. The library is libeo 0.62.1. Its own PRs
+since that is the version these were built from. The library is libeo 0.62.3. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -224,6 +224,7 @@ These recur; the script tables do not repeat the detail.
 | 72 | A box on the floor heavier than the lightest box on a disk takes its place, that one going to the box bag or an overflow bag with room, whether or not the disk is full; a box that is not heavier is tried as one more on the disk, as upstream, and goes to a bag when the disk refuses it. Upstream never moved a box off a disk. Which disk is tried, and when a disk counts as full (the game refused a box), are upstream's | rule | #65 |
 | 73 | The swap of row 72 is made only for a box still on the floor: one already in hand is tried on the disk and then the bags, as upstream | rule | #65 |
 | 74 | With use_disk and use_disk_group on, the locksmith pool gathers boxes from group members' disks in the room as well as your bags and your own disk; upstream gathered only from your bags and disk, so boxes looting put on a group disk were left there | fix | #68 |
+| 75 | A box the pool attendant refuses for want of silver ("You don't have enough silver on you!") is not counted into the pool or off the silver report; upstream matched only "You don't have that much", so the first answer's total stood and the refused box was counted | fix | #70 |
 
 The command-line dispatch is the same text apart from row 61, which moves one
 branch ahead of two others. About 2,100 of the 2,250 lines in Sell are
