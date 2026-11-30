@@ -8,10 +8,13 @@
           game: gs
           tags: magic, utility, spell
       required: Lich >= 5.26.0
-       version: 3.0.2
+       version: 3.0.3
 
   Version Control:
     Major_change.feature_addition.bugfix
+  3.0.3 (2026-11-30)
+    - fix: ;ewaggle setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window while
+      Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
   3.0.2 (2026-11-30)
     - fix: a script that needs libeo says how to add it when libeo is not
       installed; it ended on "script library not found: libeo" and a backtrace
@@ -120,8 +123,8 @@ rescue LoadError => e
   Lich::Messaging.msg('error', "ewaggle needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
   exit
 end
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.2')
-EO.require('0.64.2')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
+EO.require('0.65.3')
 # Floor for the command line (libeo's casting needs 5.22.0); only ;ewaggle setup
 # needs the header's 5.26.0 (WebUI).
 Script.require_lich_version!('5.22.0')
@@ -1546,7 +1549,7 @@ module Ewaggle
   when /^load$/i
     Ewaggle.load(Ewaggle.load_profile())
   when /^setup$/i
-    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+    if EO::Settings.missing_window == :lich
       respond "--- ewaggle setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;ewaggle help)."
     elsif !Ewaggle::Setup.available?
       respond '--- ewaggle setup has no window while Lich runs with --no-gui; the command-line options still work (;ewaggle help).'

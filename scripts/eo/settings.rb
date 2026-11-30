@@ -19,6 +19,23 @@ module EO
         Lich::WebUI.const_defined?(form, false) ? true : false
     end
 
+    # The Lich that first opens WebUI windows. Earlier ones carry the WebUI's
+    # code and never switch it on.
+    WEBUI_LICH = '5.26.0'
+
+    # Why Lich cannot open a setup window, for what a script tells the player.
+    #
+    # @param form [Symbol] the Lich::WebUI form class the window is built on
+    # @return [Symbol, nil] :lich when this Lich is older than WEBUI_LICH or
+    #   has not the form; :no_gui when it has both and its windows are off;
+    #   nil when a window can open
+    def self.missing_window(form = :SettingsForm)
+      return nil if available?(form)
+
+      old = !defined?(LICH_VERSION) || Gem::Version.new(LICH_VERSION) < Gem::Version.new(WEBUI_LICH)
+      old || !(defined?(Lich::WebUI) && Lich::WebUI.const_defined?(form, false)) ? :lich : :no_gui
+    end
+
     # The character's profile file for a script: <data>/<game>/<character>/<script>.yaml.
     #
     # @param script [String] e.g. 'ebounty'

@@ -13,11 +13,11 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.2 | #52, #54, #65, #68, #72 |
-| ebounty | PR #2579 (2.0.0) | 2.0.2 | #51, #56, #72 |
-| ewaggle | PR #2580 (3.0.0) | 3.0.2 | #47, #55, #72 |
-| eherbs | PR #2587 (3.0.0) | 3.0.2 | #49, #59, #68, #72 |
-| ecleanse | PR #2588 (3.0.0) | 3.0.2 | #48, #58, #72 |
+| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.3 | #52, #54, #65, #68, #72 |
+| ebounty | PR #2579 (2.0.0) | 2.0.3 | #51, #56, #72 |
+| ewaggle | PR #2580 (3.0.0) | 3.0.3 | #47, #55, #72 |
+| eherbs | PR #2587 (3.0.0) | 3.0.3 | #49, #59, #68, #72 |
+| ecleanse | PR #2588 (3.0.0) | 3.0.3 | #48, #58, #72 |
 | echild | main (1.20.4) | 1.23.4 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.1 | #46, #56 |
 | ewander | main (2.0.1) | 2.3.1 | #44, #57 |
@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.2. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.3. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -152,6 +152,7 @@ These recur; the script tables do not repeat the detail.
 | A profile file that cannot be read (cut short, garbled) is moved to `<name>.bad` with a warning that names it, and the script starts on its defaults; a profile is written through a temporary file and renamed | feature | #63 |
 | `;<script> list` sorts a copy, not the live arrays | fix | #39 |
 | `;<script> settings`: errors reworded; a decimal value accepted | message + fix | #39 |
+| `;<script> setup` with no window to open, in eloot, ebounty, ewaggle, eherbs and ecleanse: on a Lich older than 5.26.0 it says setup needs Lich 5.26.0. The pull requests test for the WebUI's code, which Lich 5.25.0 has without ever turning it on, and so say there is no window "while Lich runs with --no-gui" | fix | |
 | The setup class removes its old instance methods on each run | fix | #54, #55, #56, #58, #59 |
 | `EO.stand` and `EO.kneel`: five tries, where scripts tried until it worked | rule | #29 |
 | `EO.command` and `EO.result` send a command again only for the whole line "...wait N seconds." (the command did not run). Upstream also did for any "Roundtime: N sec." line, which a command that ran leaves after it, and so could send an action twice. eloot's own `get_command`, which its looting still sends through, is upstream's and still does | fix | #64 |

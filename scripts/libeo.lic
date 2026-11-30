@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.2')
-    EO.require('0.65.2')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
+    EO.require('0.65.3')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.2
+       version: 0.65.3
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.3 (2026-11-30)
+    - EO::Settings.missing_window, new: why Lich cannot open a setup window, :lich on one older than 5.26.0
+      (which has the WebUI's code and never turns it on) and :no_gui after that; the scripts' setup commands
+      gave a Lich 5.25.0 player --no-gui as the reason
   v0.65.2 (2026-11-30)
     - change: EO::Coordination's transport has one kind of exchange, the bounded one that proves the token.
       A Transport::Server or Client built with no frame limit, timeout or client cap used an older exchange
