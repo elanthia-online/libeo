@@ -17,6 +17,26 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
       - run: bundle exec rspec
+        env:
+          COVERAGE: '1'
+      # Reported, not enforced: the per-file table goes in the run's summary.
+      - if: always()
+        run: |
+          ruby -rjson -e '
+            r = JSON.parse(File.read("coverage/.last_run.json"))["result"]
+            puts "### Coverage: #{r["line"]}% of lines, #{r["branch"]}% of branches", ""
+            puts "| File | Lines covered |", "|---|---|"
+            JSON.parse(File.read("coverage/.resultset.json")).values.first["coverage"].map do |file, c|
+              l = c["lines"].compact
+              [file.sub(%r{.*/scripts/}, ""), l.empty? ? 100.0 : (100.0 * l.count(&:positive?) / l.size).round(1)]
+            end.sort_by(&:last).each { |f, p| puts "| #{f} | #{p}% |" }
+          ' >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
       - run: bundle exec rubocop
 
   build:
