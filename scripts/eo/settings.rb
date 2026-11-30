@@ -159,7 +159,8 @@ module EO
     # A profile's contents. A file that cannot be read (cut short, garbage,
     # not settings) is moved aside to <name>.bad with a warning that names
     # it, and reads as no profile, so the script starts on its defaults and
-    # the player's old settings are kept in the .bad file.
+    # the player's old settings are kept in the .bad file. One set aside
+    # earlier is left as it is: the next goes to .bad.2, and so on.
     #
     # @api private
     # @return [Hash, nil]
@@ -176,6 +177,8 @@ module EO
     # @return [nil]
     def self.set_aside(path, why)
       bad = "#{path}.bad"
+      taken = 1
+      bad = "#{path}.bad.#{taken += 1}" while File.exist?(bad)
       begin
         File.rename(path, bad)
         notify("#{path} could not be read (#{why}); moved to #{bad}, starting on the defaults")

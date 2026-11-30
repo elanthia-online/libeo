@@ -134,6 +134,19 @@ RSpec.describe EO::Settings, 'profile files' do
       expect(File.exist?("#{path}.bad")).to be(true)
     end
 
+    it 'keeps a file set aside earlier, and names the new one' do
+      write(":first: \"tr\n")
+      described_class.load_profile('eloot')
+      write(":second: \"tr\n")
+      described_class.load_profile('eloot')
+      write(":third: \"tr\n")
+      described_class.load_profile('eloot')
+      expect(File.read("#{path}.bad")).to include('first')
+      expect(File.read("#{path}.bad.2")).to include('second')
+      expect(File.read("#{path}.bad.3")).to include('third')
+      expect(said.map { |text| text[/moved to (\S+),/, 1] }).to eq(["#{path}.bad", "#{path}.bad.2", "#{path}.bad.3"])
+    end
+
     it 'reads an empty file as no profile and leaves it' do
       write('')
       expect(described_class.load_profile('eloot')).to be_nil
