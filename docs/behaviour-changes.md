@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.5. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.6. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -155,7 +155,7 @@ These recur; the script tables do not repeat the detail.
 | `;<script> setup` with no window to open, in eloot, ebounty, ewaggle, eherbs and ecleanse: on a Lich older than 5.26.0 it says setup needs Lich 5.26.0. The pull requests test for the WebUI's code, which Lich 5.25.0 has without ever turning it on, and so say there is no window "while Lich runs with --no-gui" | fix | |
 | The setup class removes its old instance methods on each run | fix | #54, #55, #56, #58, #59 |
 | `EO.stand` and `EO.kneel`: five tries, where scripts tried until it worked | rule | #29 |
-| `EO.command` and `EO.result` send a command again only for the whole line "...wait N seconds." (the command did not run). Upstream also did for any "Roundtime: N sec." line, which a command that ran leaves after it, and so could send an action twice. eloot's own `get_command`, which its looting still sends through, is upstream's and still does | fix | #64 |
+| `EO.command` and `EO.result` send a command again only for the whole line "...wait N seconds." (the command did not run), with or without the tags of a vitals or experience update the game sometimes puts in front of it. Upstream also did for any "Roundtime: N sec." line, which a command that ran leaves after it, and so could send an action twice. eloot's own `get_command`, which its looting still sends through, is upstream's and still does | fix | #64 |
 | `Lich::Gemstone::Mana.pulse`: `waitrt?` first, anchored patterns, 2 s | swap | #21 |
 | `Injured.able_to_cast?`, against ecleanse's own test: one rank-2 arm or hand now casts; eyes totalling 3 now block; rank-1 scars are ignored; sends `_injury` when the injuries changed. Against echild's it runs the other way: one rank-2 eye no longer blocks, and arms count under 9716 | swap | #23 |
 | `Stance.change('defensive')`: sends from guarded and under Frenzy; one attempt | swap | #22 |

@@ -4,8 +4,10 @@ module EO
   # "...wait N seconds." in a command's answer: the character was still in
   # roundtime, the command did not run, and it is sent again once the wait is
   # over. A "Roundtime: N sec." line is what a command that did run leaves
-  # after it, and is part of its answer.
-  WAIT = /^\.\.\.wait \d+ seconds\.$/
+  # after it, and is part of its answer. EO.command reads the game's lines
+  # with their tags, and the game sometimes puts the refusal on the end of a
+  # line of them (a vitals or experience update), so tags may come first.
+  WAIT = /^(?:<[^>]+>)*\.\.\.wait \d+ seconds\.$/
 
   # Send a command and collect its answer, re-sending after a roundtime
   # refusal.
