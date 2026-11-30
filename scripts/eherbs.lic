@@ -14,7 +14,10 @@
               game: Gemstone
               tags: healing, herbs
           requires: Lich >= 5.26.0
-           version: 3.0.0
+           version: 3.0.1
+  3.0.1 (2026-11-30)
+    - fix: with a Survivalist's Kit and Use Distiller on, the extractor is pointed on every run
+      with nothing to heal; it was only on the first of a session
   3.0.0 (2026-11-30)
     - carries the changes of the eherbs WebUI pull request (elanthia-online/scripts#2587)
     - the header asks for Lich 5.26.0, as upstream eherbs 3.0.0 does
@@ -1348,9 +1351,16 @@ module EHerbs
       EHerbs.min_stock_doses.merge!(targets)
     end
 
+    # Point the kit's extractor at what is running low. Each run has a new
+    # sack, which knows it is a kit only once it has been analyzed, and a run
+    # with nothing to heal never looks in it: analyze it here, or the
+    # extractor is pointed on the first run of a session and never again.
     def self.distill
       return unless EHerbs.data[:distiller]
-      EHerbs.sack.distill
+
+      sack = EHerbs.sack
+      sack.analyze! if sack.survival_kit.nil? && sack.carried?
+      sack.distill
     end
 
     def self.find_herbsack = EHerbs.sack.obj
