@@ -5,8 +5,8 @@
 module EO
   module Settings
     # The settings printed as `;<script> settings` shows them, one category
-    # at a time. Included into a Setup that extends Registry and holds
-    # @settings.
+    # at a time. Included into a Setup that extends Registry and holds its
+    # settings in `@settings`.
     module Listing
       def list(cat_to_list: 'all')
         mono = $frontend == 'stormfront'

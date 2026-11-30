@@ -65,7 +65,7 @@ module EO
         end
       end
 
-      # @param num [Integer]
+      # @param entry [Hash] a disabler table entry
       # @return [Boolean] whether the spell can reach every target
       def multi_target?(entry)
         case entry[:single_target]

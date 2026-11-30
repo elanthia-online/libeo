@@ -170,7 +170,11 @@ module EO
 
       # Heal the character from the sack until nothing it holds helps.
       #
-      # @param (see #dose)
+      # @param sack [Sack]
+      # @param policy [Policy]
+      # @param used [Array<String>] ids of herbs taken out, for the driver to put back; grown here
+      # @param buy [Proc, nil] given a type, buys it and returns the item in hand, or nil
+      # @param before_sack [Proc, nil] run before the sack is reached for (a walk back to it)
       # @return [Result]
       def use(sack:, policy:, used: [], buy: nil, before_sack: nil)
         skip = []
