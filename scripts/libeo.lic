@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.6')
-    EO.require('0.65.6')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.7')
+    EO.require('0.65.7')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.6
+       version: 0.65.7
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.7 (2026-11-30)
+    - bugfix: EO::Locksmith::Pool.depth leaves out the boxes that are ready to be returned. Their line in
+      the pool's list is a link as the list is read, which the pattern did not match, so they counted as
+      waiting and an incremental tip came out higher than the settings meant
   v0.65.6 (2026-11-30)
     - bugfix: EO.command sends a command again when "...wait N seconds." came on the end of a line of tags
       (a vitals or experience update), as the game sends it about once in 600; the refusal went unread and

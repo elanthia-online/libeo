@@ -86,6 +86,9 @@ module EO
       FULL = 100
       LIST_HEADER = /here's the list of boxes we have for you\.|You haven't given us any boxes to be worked on\./
       GIVE = /You want a locksmith|You don't have|takes your|already holding as many boxes|already (unlocked|open)/
+      # A box of the pool's list that can be asked back. The list is read with
+      # its tags, where RETURNED is a link; reget gives the line without them.
+      READY = /^\s+It is ready to be (?:<d cmd='ASK \w+ TO RETURN'>RETURNED<\/d>|RETURNED)\.$/
       RETURN = /We don't have any boxes ready for you|We don't seem to have that box|Alright, here's your|You need to lighten your load first|You can't hold anymore items/
 
       # Boxes in the order to hand them in: one already in hand first, or
@@ -127,7 +130,7 @@ module EO
         return [0, 0] unless start
         list = lines.drop(start)
         total = list.reverse_each.find { |line| line =~ /^\s*\d+\.\s+An?\s/ }.to_s[/\d+/].to_i
-        [total, list.count { |line| line =~ /It is ready to be RETURNED\./ }]
+        [total, list.count { |line| line =~ READY }]
       end
 
       # Boxes in the pool not yet ready to return. A list cut short falls

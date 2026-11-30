@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.6. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.7. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -255,6 +255,7 @@ These recur; the script tables do not repeat the detail.
 | 76 | `;eloot debug` and `;eloot debug file` print " debug is now true/false" (silent on main) | message | #72 |
 | 77 | Overflow, appraisal, sheath and skinning weapon names are matched literally (`Regexp.escape`); main read the name as a pattern | rule | #65 |
 | 78 | A box for a disk waits up to 5 s for the character's disk before it is known whether any disk can take it; main looked first | rule | #65 |
+| 79 | With incremental tipping, boxes ready to be returned no longer count as waiting when the tip is worked out. The pool list's "It is ready to be RETURNED." line is a link in what the script reads, which upstream's pattern did not match, so every box in the list counted and the tip was higher than the setting meant | fix | |
 
 The command-line dispatch is the same text apart from the settings branch (row
 61), the debug toggles (row 76) and the branch for a setup window that cannot

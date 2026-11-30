@@ -84,9 +84,21 @@ RSpec.describe EO::Locksmith::Pool, 'on real locksmith pool lines' do
     end
 
     it 'counts the ready boxes in the raw XML list (EO.command)' do
-      pending('the game sends "It is ready to be <d cmd=\'ASK attendant TO RETURN\'>RETURNED</d>."; ' \
-              '/It is ready to be RETURNED\./ only matches it stripped, so depth counts ready boxes as waiting')
       expect(pool.list_counts(list)).to eq([5, 3])
+    end
+
+    it 'reads the ready line whole, by any worker, and not those words in other text' do
+      ["     It is ready to be <d cmd='ASK attendant TO RETURN'>RETURNED</d>.",
+       "     It is ready to be <d cmd='ASK scoundrel TO RETURN'>RETURNED</d>.",
+       "     It is ready to be <d cmd='ASK worker TO RETURN'>RETURNED</d>.",
+       '     It is ready to be RETURNED.'].each { |text| expect(text).to match(pool::READY) }
+      ['     It is waiting to be worked on.', 'Someone says, "It is ready to be RETURNED."',
+       '     It is ready to be RETURNED. Hurry.'].each { |text| expect(text).not_to match(pool::READY) }
+    end
+
+    it 'has depth leave the ready boxes out of what is waiting, from the list as EO.command reads it' do
+      allow(EO).to receive(:command).and_return(list + ['<prompt time="1767588710">&gt;</prompt>'])
+      expect(pool.depth(worker)).to eq([2, true])
     end
   end
 end
