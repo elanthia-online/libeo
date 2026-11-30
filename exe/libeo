@@ -20,7 +20,8 @@ parser = OptionParser.new do |opts|
     Commands:
       install     copy libeo into Lich's scripts/ (also upgrades)
       uninstall   remove what install put there; your data is untouched
-      doctor      show the Lich found, its version, and what is installed
+      doctor      show the Lich found, its version, and what is installed;
+                  exits 1 when installed files are missing
       version     print the version this gem carries
 
     Lich is found from --lich-dir, else LICH_DIR, else the usual places.
@@ -66,8 +67,13 @@ begin
     else
       puts "install: libeo #{state[:version]}" \
            "#{" (this gem carries #{install.version}; run libeo install to upgrade)" if state[:version] != install.version}"
-      puts "missing: #{state[:missing].join(', ')}" unless state[:missing].empty?
       puts "changed since install: #{state[:changed].join(', ')}" unless state[:changed].empty?
+      unless state[:missing].empty?
+        # an install with files gone does not load: say so to whatever called this, too
+        puts "missing: #{state[:missing].join(', ')}"
+        puts 'run libeo install to put them back'
+        exit 1
+      end
     end
   else
     puts parser

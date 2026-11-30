@@ -128,6 +128,29 @@ RSpec.describe LibEO::Install, 'with a manifest that cannot be read' do
       expect(err).not_to include('.rb:')
     end
 
+    it 'has doctor exit 0 for a whole install, and 1, naming the files, when some are gone' do
+      described_class.install(lich_dir, root: described_class.payload_root)
+      out, _err, status = run('doctor')
+      expect(status.exitstatus).to eq(0)
+      expect(out).not_to include('missing')
+
+      File.delete(File.join(lich_dir, 'scripts', 'eo', 'version.rb'))
+      File.write(File.join(lich_dir, 'scripts', 'eo', 'command.rb'), "# edited\n")
+      out, _err, status = run('doctor')
+      expect(status.exitstatus).to eq(1)
+      expect(out).to include('missing: eo/version.rb').and include('changed since install: eo/command.rb').and include('libeo install')
+    end
+
+    it 'has doctor exit 0 for files only changed, and for no install at all' do
+      _out, _err, status = run('doctor')
+      expect(status.exitstatus).to eq(0)
+      described_class.install(lich_dir, root: described_class.payload_root)
+      File.write(File.join(lich_dir, 'scripts', 'eo', 'command.rb'), "# edited\n")
+      out, _err, status = run('doctor')
+      expect(status.exitstatus).to eq(0)
+      expect(out).to include('changed since install: eo/command.rb')
+    end
+
     it 'says a file it cannot put in place in a line, not a backtrace' do
       described_class.install(lich_dir, root: described_class.payload_root)
       # a directory where a file belongs, with something in it: nothing can take its place
