@@ -22,7 +22,7 @@ RSpec.describe EO::Locksmith::Pool, 'on real locksmith pool lines' do
   end
 
   describe 'GIVE' do
-    ['You want a locksmith to open a <a', 'You want a locksmith to open an <a', 'takes your chest',
+    ['open a <a exist="393693867"', 'You want a locksmith to open an <a', '500 silvers has been recorded.  We',
      "You don't have enough silver on you!"].each do |text|
       it "ends the answer on #{text.inspect}, raw or stripped" do
         expect(line(text)).to match(pool::GIVE)
@@ -33,20 +33,22 @@ RSpec.describe EO::Locksmith::Pool, 'on real locksmith pool lines' do
 
   describe '.give' do
     it 'reads the fee-and-tip total from the first answer' do
-      answers('totaling 2,657', 'takes your chest')
+      answers('totaling 2,657', '500 silvers has been recorded.  We')
       expect(pool.give(worker, '3 percent')).to have_attributes(outcome: :deposited, silver: 2657)
     end
 
-    it 'calls a box handed in with no fee (asked, then taken) deposited' do
-      pending('"takes your box" is in GIVE but not in give\'s case, and with no "totaling" in the first answer ' \
-              'the outcome stays :none; eloot then does not count the box into the pool')
-      answers('You want a locksmith to open a <a', 'takes your chest')
-      expect(pool.give(worker, 500).outcome).to eq(:deposited)
+    it 'calls a box with the fee (asked, then taken and the fee collected) deposited, for the total' do
+      answers('totaling 1,857', 'the 1,557 silver fee has been collected')
+      expect(pool.give(worker, 300)).to have_attributes(outcome: :deposited, silver: 1857)
     end
 
-    it 'calls "You don\'t have enough silver on you!" short' do
-      pending('give matches /You don\'t have that much/, the game says "You don\'t have enough silver on you!"; ' \
-              'the first answer\'s "totaling" already set :deposited, so a refused box is counted as given')
+    # Every box has had a fee since February 2026; this January answer had none.
+    it 'leaves a box with no fee (a January answer) at :none' do
+      answers('open a <a exist="393693867"', '500 silvers has been recorded.  We')
+      expect(pool.give(worker, 500).outcome).to eq(:none)
+    end
+
+    it 'calls "You don\'t have enough silver on you!" short, though the first answer gave a total' do
       answers('totaling 2,657', "You don't have enough silver on you!")
       expect(pool.give(worker, '3 percent').outcome).to eq(:short)
     end

@@ -164,7 +164,8 @@ module EO
           result = dothistimeout("give ##{worker.id} #{tip}#{i.zero? ? '' : ' confirm'}", 3, GIVE)
           case result
           when /totaling ([\d,]+) silvers?/ then outcome = Given.new(outcome: :deposited, silver: Regexp.last_match(1).delete(',').to_i)
-          when /You don't have that much/ then outcome = Given.new(outcome: :short)
+          # the refusal comes after the first answer's total, which is not a deposit
+          when /You don't have (?:that much|enough silver on you!)/ then return Given.new(outcome: :short)
           when /already holding as many boxes/ then return Given.new(outcome: :full)
           when /already (unlocked|open)/ then return Given.new(outcome: :already_open)
           end
