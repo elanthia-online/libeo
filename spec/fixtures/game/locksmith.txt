@@ -1,0 +1,20 @@
+# GSIV-Nisugi logs 2026-01: 01-01_00-21-51.xml:15850; 01-01_00-51-14.xml:6434,6635,7220; 01-17_14-23-00.xml:7461,7465; 01-07_16-35-17.xml:19832; 01-16_18-26-40.xml:16847; 01-14_15-39-46.xml:3987-4003 (pool list, a line naming another player left out)
+You want a locksmith to open a <a exist="393693867" noun="box">plain fel box</a> for 500 silvers.  Please <d cmd='GIVE scoundrel 500'>GIVE</d> the <a exist="393693867" noun="box">box</a> to <pushBold/>the <a exist="188831" noun="scoundrel">scoundrel</a><popBold/> again within 30 seconds to confirm.
+<pushBold/>The <a exist="300301" noun="attendant">attendant</a><popBold/> takes your chest and says, "Your tip of 500 silvers has been recorded.  We'll get someone on that right away."
+<pushBold/>The <a exist="300301" noun="attendant">attendant</a><popBold/> says, "Alright, here's your <a exist="393944944" noun="chest">tanik chest</a> back."
+<pushBold/>The <a exist="300301" noun="attendant">attendant</a><popBold/> says, "We don't have any boxes ready for you."
+You want a locksmith to open an <a exist="237992236" noun="coffer">ornate bronze coffer</a> for a tip of 226 silvers, or 3 percent of the box value.  There is also a fee of 2,431 silvers due up front, totaling 2,657 silvers.  You will need that amount on you.
+<pushBold/>The <a exist="238883" noun="attendant">attendant</a><popBold/> says, "You don't have enough silver on you!"
+<pushBold/>The <a exist="90774" noun="worker">worker</a><popBold/> says, "You haven't given us any boxes to be worked on."
+<pushBold/>The <a exist="238883" noun="attendant">attendant</a><popBold/> says, "Why don't you try that again with a box in your right hand?"
+<pushBold/>The <a exist="238883" noun="attendant">attendant</a><popBold/> says, "<a exist="-10966483" noun="Nisugi">Nisugi</a>, here's the list of boxes we have for you."
+<output class="mono"/>
+ 1.  An acid-pitted silver box about a minute ago for 500 silvers.
+     It is waiting to be worked on.
+ 2.  An enruned gold coffer about a minute ago for 500 silvers.
+ 3.  An enruned thanot chest.
+     It is ready to be <d cmd='ASK attendant TO RETURN'>RETURNED</d>.
+ 4.  A dented mithril coffer.
+     It is ready to be <d cmd='ASK attendant TO RETURN'>RETURNED</d>.
+ 5.  A scratched thanot strongbox.
+     It is ready to be <d cmd='ASK attendant TO RETURN'>RETURNED</d>.

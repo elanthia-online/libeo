@@ -1,0 +1,14 @@
+# GSIV-Nisugi logs 2026-01: 01-17_14-23-00.xml:251,1682,1683,542,24915; 01-01_00-51-14.xml:5290,1444,4802; 01-01_01-46-19.xml:21854; 01-03_12-03-33.xml:19309; 01-04_00-00-00.xml:8257; 01-01_00-21-51.xml:22989; 01-04_22-39-36.xml:8993
+You put a <a exist="238081991" noun="box">plain bronze box</a> in your <a exist="235206893" noun="backpack">dwarf skin backpack</a>.
+You pick up an <a exist="238085145" noun="chest">engraved tanik chest</a>.
+Your <a exist="238085145" noun="chest">chest</a> won't fit in the <a exist="235206893" noun="backpack">dwarf skin backpack</a>.
+You draw the <a exist="235206795" noun="sword">slim short sword</a> from one of the slots on your <a exist="235206794" noun="bandolier">iron boar hide bandolier</a>.
+I could not find what you were referring to.
+<clearContainer id="393573377"/><inv id='393573377'>In the <a exist="393573377" noun="backpack">backpack</a>:</inv><inv id='393573377'> a <a exist="393887229" noun="strongbox">plain gold strongbox</a></inv><inv id='393573377'> a <a exist="393887900" noun="box">dented mithril box</a></inv><inv id='393573377'> an <a exist="393773948" noun="coffer">enruned monir coffer</a></inv><inv id='393573377'> an <a exist="393780823" noun="box">engraved fel box</a></inv><inv id='393573377'> a <a exist="393860246" noun="strongbox">battered brass strongbox</a></inv><inv id='393573377'> a <a exist="393823264" noun="coffer">weathered wooden coffer</a></inv>You remove a <a exist="393787871" noun="box">dented brass box</a> from in your <a exist="393573377" noun="backpack">dwarf skin backpack</a>.
+Get what?
+You retrieve a <a exist="393937586" noun="ambrominas">squat glass tincture of effervescent ambrominas</a> from within your <a exist="393573219" noun="kit">leather herb kit</a>.
+You need a free hand to pick that up.
+You are already holding a <a exist="452494065" noun="bow">ghezyte long bow</a> with a thorn-carved scarlet despanal set in its limbs.
+You slip the <a exist="467246727" noun="anklet">wiregrass anklet</a> inside one of the small pouches hanging from your <a exist="467246721" noun="bandolier">iron boar hide bandolier</a>.
+You swap your <a exist="393573172" noun="bow">composite bow</a> from your left to your right hand.
+You discreetly whisper your desire to have your brooch shift, but it is already centered on the blue orb.
