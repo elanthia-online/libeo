@@ -79,9 +79,13 @@ module EO
     # The answer to a word WHISPER does not take (captured from the game; it is
     # followed by a "[SYNTAX: WHISPER ..." line that nothing here reads).
     UNRESPONSIVE = /^You discreetly whisper your desire to have your brooch shift, but it is unresponsive\.$/
+    # WHISPER is not taken here: the brooch changes orb only "in appropriate
+    # places", as its ANALYZE says. The item named is whichever MY BROOCH
+    # found, which can be another brooch.
+    REFUSED = /^Trying to whisper to an? .+\?  Are you feeling well\?$/
     # The brooch is on an orb: moved to that ring, or already on that colour.
     WHISPER_ON = Regexp.union(ATTUNED, CENTERED)
-    WHISPER_DONE = Regexp.union(WHISPER_ON, UNRESPONSIVE)
+    WHISPER_DONE = Regexp.union(WHISPER_ON, UNRESPONSIVE, REFUSED)
     # A rub's answer: the energy that took hold, a chaos rub's own energy
     # replaced by the orb it gave, or the brooch has no use left for this orb.
     # A full moon adds a sentence to a rub's line.

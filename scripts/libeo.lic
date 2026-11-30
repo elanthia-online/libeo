@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
-    EO.require('0.65.3')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.4')
+    EO.require('0.65.4')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.3
+       version: 0.65.4
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.4 (2026-11-30)
+    - bugfix: EO::Brooch takes "Trying to whisper to a quintuple orb brooch?  Are you feeling well?", the
+      answer in a place where the brooch is not whispered to, as the whisper's answer; it waited three
+      seconds for one before giving up, twice a use
   v0.65.3 (2026-11-30)
     - EO::Settings.missing_window, new: why Lich cannot open a setup window, :lich on one older than 5.26.0
       (which has the WebUI's code and never turns it on) and :no_gui after that; the scripts' setup commands

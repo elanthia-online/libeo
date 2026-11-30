@@ -83,6 +83,7 @@ RSpec.describe EO::Brooch do
       ATTUNED: ATTUNED_CHAOS,
       CENTERED: CENTERED_BLUE,
       UNRESPONSIVE: 'You discreetly whisper your desire to have your brooch shift, but it is unresponsive.',
+      REFUSED: 'Trying to whisper to a quintuple orb brooch?  Are you feeling well?',
       SPENT: 'The quintuple orb brooch ebbs weakly, but nothing further happens.',
       FLOWS: RUB_SPIRIT,
       REPLACED: RUB_CHAOS_PLANAR
@@ -240,6 +241,23 @@ RSpec.describe EO::Brooch do
       end
       expect(described_class.use(:spirit)).to eq(:none)
       expect(sent).to eq(['whisper my brooch chaos', 'whisper my brooch spirit'])
+    end
+
+    it 'takes the refusal of a place where the brooch is not whispered to as the answer, and does not rub' do
+      refusals = ['Trying to whisper to a quintuple orb brooch?  Are you feeling well?',
+                  'Trying to whisper to a radiant-cut smoky topaz brooch?  Are you feeling well?']
+      answered = []
+      allow(EO).to receive(:result) do |cmd, pattern, **|
+        sent << cmd
+        line = refusals.first
+        refusals.rotate!
+        # a line the pattern does not take is a wait that runs out
+        answered << (line.match?(pattern) ? line : nil)
+        answered.last
+      end
+      expect(described_class.use(:spirit)).to eq(:none)
+      expect(sent).to eq(['whisper my brooch chaos', 'whisper my brooch spirit'])
+      expect(answered).to eq(refusals)
     end
 
     it 'takes "already centered" by the colour of the orb' do
