@@ -15,10 +15,14 @@
               game: Gemstone
               tags: loot
           required: Lich >= 5.26.0
-           version: 3.0.3
+           version: 3.0.4
 
   Improvements:
   Major_change.feature_addition.bugfix
+  v3.0.4 (2026-11-30)
+    - fix: a box the locksmith pool refuses for want of silver is put back in its bag before the next is
+      handed in. It stayed in your hand, so each box after it cost a swap and six seconds of waiting and
+      was not handed in either
   v3.0.3 (2026-11-30)
     - fix: ;eloot setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window while
       Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
@@ -5898,6 +5902,10 @@ module ELoot # Sells the loot
           Inventory.single_drag(box) unless box_in_hand
           pool_count = handle_full_pool(worker) { return true if deposit }
           redo_needed = true
+        when :short
+          # put away, or it is still in hand when the next box's turn comes
+          ELoot.msg(type: "yellow", text: " Not enough silver for the locksmith to take #{box.name}; keeping it.")
+          Inventory.single_drag(box)
         when :already_open
           Loot.box_loot(box, "Locksmith Pool", ELoot.data.silver_breakdown)
         end

@@ -13,7 +13,7 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.3 | #52, #54, #65, #68, #72 |
+| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.4 | #52, #54, #65, #68, #72 |
 | ebounty | PR #2579 (2.0.0) | 2.0.3 | #51, #56, #72 |
 | ewaggle | PR #2580 (3.0.0) | 3.0.3 | #47, #55, #72 |
 | eherbs | PR #2587 (3.0.0) | 3.0.3 | #49, #59, #68, #72 |
@@ -258,6 +258,7 @@ These recur; the script tables do not repeat the detail.
 | 79 | With incremental tipping, boxes ready to be returned no longer count as waiting when the tip is worked out. The pool list's "It is ready to be RETURNED." line is a link in what the script reads, which upstream's pattern did not match, so every box in the list counted and the tip was higher than the setting meant | fix | |
 | 80 | A box counts as in the pool once the worker takes it ("... takes your chest and says, ..."). Upstream counted it from the first answer, the one that names the total, so a confirm that got no answer still took the total off the silver report and a place in the pool count | fix | |
 | 81 | A GIVE answered "Why don't you try that again with a box in your right hand?" ends there; upstream waited three seconds, sent the confirm and waited three more | fix | |
+| 82 | A box the pool refuses for want of silver is put back in its bag, with a message, before the next box. Upstream left it in hand: every box after it was swapped out of the right hand and given with nothing in it, six seconds each, and none went in | fix | |
 
 The command-line dispatch is the same text apart from the settings branch (row
 61), the debug toggles (row 76) and the branch for a setup window that cannot
