@@ -23,12 +23,34 @@ run in the game.**
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
-since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.64.0. Its own PRs
+since that is the version these were built from, and not the script a player
+has today: see the next section for what differs from that. #72 brought in
+the commits those PRs gained after the copy. The library is libeo 0.64.0. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
 `EO::Brooch`, `EO::Chain`, `EO::Carry` and the coordination files are new and no
 script upstream had them; they are not listed here.
+
+## Against the scripts players run today
+
+The five WebUI pull requests are not merged. Against `elanthia-online/scripts`
+main, which is what `;repository download` gives, those five scripts differ in
+two more ways that the tables below do not list, because the pull requests
+have them too.
+
+| Script | On main | Setup window | Lich floor |
+|---|---|---|---|
+| eloot | 2.14.4 | GTK on main; a Lich WebUI page here | 5.22.0 on main; 5.26.0 here, and it stops at start below that |
+| ebounty | 1.12.9 | GTK on main; a Lich WebUI page here | 5.19.0 on main; 5.26.0 here, and it stops at start below that |
+| ewaggle | 2.1.7 | GTK on main; a Lich WebUI page here | 5.9.0 on main; 5.26.0 here for the window, 5.22.0 checked at start |
+| eherbs | 2.2.1 | GTK on main; a Lich WebUI page here | 5.9.0 on main; 5.26.0 here for the window, nothing checked at start |
+| ecleanse | 2.3.7 | GTK on main; a Lich WebUI page here | 5.22.0 on main; 5.26.0 here for the window, 5.22.0 checked at start |
+
+There is no GTK window to fall back to: on a Lich that does not open the WebUI
+the settings are changed from the command line, where the script has one, or
+in its profile file. Every fix merged to main up to 2026-11-20 is in the copies
+here.
 
 ## How to read the tables
 
@@ -59,8 +81,8 @@ nil when empty.
 Most rows trace back to one of eight things. They are worth reading first,
 because they are the design of the library and not accidents of the move.
 
-1. **libeo and the Lich floor.** Every script, and libeo.lic, now says Lich 5.22.0 in its
-   header. Upstream's floors were 5.22.0 for eloot and ecleanse already, 5.19.0 for ebounty,
+1. **libeo and the Lich floor.** libeo.lic, echild, escortgo2 and ewander say Lich 5.22.0
+   in their headers; the other five say 5.26.0 (below). Main's floors were 5.22.0 for eloot and ecleanse already, 5.19.0 for ebounty,
    5.11.0 for ewander, 5.9.0 for ewaggle and eherbs (eherbs under the key `requires:`, which
    Lich reads as it does `required:`), and none for echild and escortgo2. The header is read
    by Lich's updater, which holds back a script whose floor is above the running Lich. Only
@@ -68,7 +90,8 @@ because they are the design of the library and not accidents of the move.
    ewaggle and ecleanse do. eherbs, echild, escortgo2 and ewander do not, and libeo.lic
    does not when it loads, so on an older Lich nothing stops those four at start.
    With the WebUI PRs at 3.0.0 (ebounty 2.0.0), eloot, ebounty, ewaggle, eherbs and ecleanse
-   say 5.26.0, the Lich that ships the WebUI, as upstream does. eloot and ebounty stop below
+   say 5.26.0, the Lich that opens the WebUI, as the pull requests do. Lich 5.25.0 already
+   has the WebUI classes these scripts use, but nothing in it turns the window on. eloot and ebounty stop below
    it at start, as upstream's do; ewaggle and ecleanse check 5.22.0 at start, so their command
    line runs on an older Lich; eherbs checks nothing.
 2. **One set of command helpers.** Each script had its own `get_command`,
@@ -111,7 +134,6 @@ modules it loots through with its guarded sleep.
 |---|---|---|
 | eloot | A free-to-play withdrawal that the balance cannot cover drains what there is, then exits "Not enough silver" | The behaviour is in Lich's `Bank.withdraw_f2p` |
 | eherbs | Free-to-play overflow notes go to the STOW default, not the herb sack | Lich's `Bank`; notes already in the herb sack are still found |
-| escortgo2 | In Platinum, portals are no longer deleted from the map. The walk turns `$go2_use_portals` off while it lays a path | A map whose portals do not go by that setting can have a path laid through one |
 
 ## Differences shared by several scripts
 
@@ -126,15 +148,15 @@ These recur; the script tables do not repeat the detail.
 | `EO.go2`: waits up to 30 s for another go2, runs up to three times until arrived, warns in an unmapped room | rule | #53 |
 | `EO.at?` also accepts "1234" and "u1234"; false, not an error, in an unknown room | rule | #53 |
 | `EO::Settings.save_profile`: creates the directory, unwraps CharSettings proxies, keeps a frozen copy for other scripts | fix + feature | #39 |
-| An empty profile file falls back to defaults | fix | #39 |
+| An empty profile file falls back to defaults (not in eloot, whose own loader is upstream's) | fix | #39 |
 | A profile file that cannot be read (cut short, garbled) is moved to `<name>.bad` with a warning that names it, and the script starts on its defaults; a profile is written through a temporary file and renamed | feature | #63 |
 | `;<script> list` sorts a copy, not the live arrays | fix | #39 |
 | `;<script> settings`: errors reworded; a decimal value accepted | message + fix | #39 |
 | The setup class removes its old instance methods on each run | fix | #54, #55, #56, #58, #59 |
 | `EO.stand` and `EO.kneel`: five tries, where scripts tried until it worked | rule | #29 |
-| `EO.command` and `EO.result` send a command again only for the whole line "...wait N seconds." (the command did not run). Upstream also did for any "Roundtime: N sec." line, which a command that ran leaves after it, and so could send an action twice | fix | #64 |
+| `EO.command` and `EO.result` send a command again only for the whole line "...wait N seconds." (the command did not run). Upstream also did for any "Roundtime: N sec." line, which a command that ran leaves after it, and so could send an action twice. eloot's own `get_command`, which its looting still sends through, is upstream's and still does | fix | #64 |
 | `Lich::Gemstone::Mana.pulse`: `waitrt?` first, anchored patterns, 2 s | swap | #21 |
-| `Injured.able_to_cast?`: one rank-2 arm or hand now casts; eyes totalling 3 now block; rank-1 scars are ignored; sends `_injury` | swap | #23 |
+| `Injured.able_to_cast?`, against ecleanse's own test: one rank-2 arm or hand now casts; eyes totalling 3 now block; rank-1 scars are ignored; sends `_injury` when the injuries changed. Against echild's it runs the other way: one rank-2 eye no longer blocks, and arms count under 9716 | swap | #23 |
 | `Stance.change('defensive')`: sends from guarded and under Frenzy; one attempt | swap | #22 |
 | Messages go through `Lich::Messaging` or `EO.say`: colour and prefix differ | message | #26, #53 |
 
@@ -184,7 +206,7 @@ These recur; the script tables do not repeat the detail.
 | 33 | A put is skipped when the bag lacks the room by weight | feature | #41, #54 |
 | 34 | A box is moved aside to make room before pausing for full bags | feature | #41, #54 |
 | 35 | The weights are dropped after an unpause and at the end of the pass | feature | #54 |
-| 36 | A disk full by its item count or 500 lbs is not tried | feature | #41, #54 |
+| 36 | Withdrawn: the disk's item count and 500 lb check of #41 came out again in #65. A disk is full when the game refuses a box, as upstream | rule | #41, #65 |
 | 37 | `wear` returns true where it returned nil; waits for a `^You` line | unclear | #54 |
 | 38 | `open_locker`: 3 attempts (was 4), OPEN LOCKER once, retry messages gone | rule + message | #54 |
 | 39 | The locker entrance message names the booth, not the room outside | message | #54 |
@@ -201,38 +223,41 @@ These recur; the script tables do not repeat the detail.
 | 50 | The learned-unskinnable list is saved once and de-duplicated | rule | #54 |
 | 51 | The heirloom name is matched literally; an empty item matches nothing (was everything) | fix | #54 |
 | 52 | The loot policy is rebuilt from the settings on every call | unclear | #54 |
-| 53 | Removed: `Loot.occassional_skinner`, `Hoard.locker_way_in`, `booth_room?`, `approach_step`, `take_step`, `lines_since`, two constants | removed | #54 |
+| 53 | Removed: `Loot.occassional_skinner`, `Loot.search`, `Loot.skin_obj_types`, `Hoard.locker_way_in`, `booth_room?`, `approach_step`, `take_step`, `lines_since`, `ELoot.wait_rt`, `word_wrap`, `f2p_silver_withdraw`, `Region.by_town`, `in_region`, `tag_for_town`, `coerce_setting_value`, `normalize_setting_name`, two constants | removed | #54 |
 
 ### Sell and the command line
 
 | # | Change | Kind | PR |
 |---|---|---|---|
 | 54 | A `pay` that times out counts as "can't afford": a bank trip, then "Still couldn't afford" | rule | #54 |
-| 55 | Pool return with no box arriving: no count, no crash | fix | #54 |
+| 55 | Pool return with no box arriving: not counted (upstream counted it) | fix | #54 |
 | 56 | Pool give stops after "full" or "already open": no stray confirm | fix | #54 |
 | 57 | `sell_item` reads a note only if the item left the hand | rule | #54 |
 | 58 | `sell_item` no longer raises with no breakdown data | fix | #54 |
 | 59 | `look on #table` at the locksmith is hidden | message | #54 |
 | 60 | Three locksmith table errors collapsed into one | message | #54 |
-| 61 | `;eloot settings <key> ...` is matched before `pool` and `debug`: a setting or value with those words is saved, not run as a pool trip or a debug toggle | fix | #62 |
+| 61 | `;eloot settings <key> ...` is matched before the other verbs, and only at the start of the line: a setting or value with `pool` or `debug` in it is saved, not run as a pool trip or a debug toggle, and a line that merely contains "settings" (`;eloot list settings`) no longer reaches it | fix | #62 |
 | 62 | Selling a bundle of skins stops when a skin is left in hand, or after three unanswered BUNDLE REMOVE commands (upstream repeated without end) | rule | #62 |
 | 63 | A wear refused with "You can't wear that" returns `:cant` and the script goes on (upstream exited) | rule | #62 |
 | 64 | With no skinning weapon listed and an empty right hand, eloot says so; it said it was using the right hand and skinned nothing | fix | #63 |
 | 65 | A LOCKER INFO that got no answer is asked again (upstream kept the nothing for the run) | fix | #64 |
 | 66 | Taking an item into "a hand" picks the right hand when it is free and usable, else the left; upstream picked the right whenever it was empty, so a crippled right arm made the drag fail after a five second wait | fix | #63 |
-| 67 | A box moved aside to make room is taken from the box bag or an overflow bag and goes to the box bag or another overflow bag; upstream took it from any bag on the item's route and put it in any worn container with room, including one kept for things always at hand | fix | #64 |
+| 67 | The box moved aside (row 34) is taken from the box bag or an overflow bag and goes to the box bag or another overflow bag, never a worn container kept for something else | rule | #64 |
 | 68 | A put the game did not refuse counts as stored once the item has left the hand or the floor it was on, whatever the container's message, even when the bag's contents are not seen again, as with a disk | fix | #65 |
 | 69 | When libeo loads, for a character with eloot settings, it sends `flag righthand off`, `flag lefthand off` and `inventory full weapons`, reads Lich's READY and STOW lists when Lich has not, and sets eloot's entries in them (skinning weapons and sheaths, a hidden sheath by `pull my sheath`; overflow and appraisal bags). Any e-script that loads libeo causes it; upstream did this at the start of each eloot run only, which eloot still does | rule | #65 |
-| 70 | Room for an item is made before it is picked up when no bag on its route has the room; a box was moved aside (row 34) only once the item was in hand | fix | #65 |
+| 70 | Room for an item (row 34) is made before it is picked up, while it is still on the floor | rule | #65 |
 | 71 | With use_disk on, a box moved aside to make room goes into the disk first, the heaviest of the bag; a disk that has refused a box gives up its lightest box to the box bag or an overflow bag first. A box the disk or the bag will not take goes back where it came from, and that disk or bag is not tried again in the pass. Upstream never moved a box into the disk | rule | #65 |
 | 72 | A box on the floor heavier than the lightest box on a disk takes its place, that one going to the box bag or an overflow bag with room, whether or not the disk is full; a box that is not heavier is tried as one more on the disk, as upstream, and goes to a bag when the disk refuses it. Upstream never moved a box off a disk. Which disk is tried, and when a disk counts as full (the game refused a box), are upstream's | rule | #65 |
 | 73 | The swap of row 72 is made only for a box still on the floor: one already in hand is tried on the disk and then the bags, as upstream | rule | #65 |
 | 74 | With use_disk and use_disk_group on, the locksmith pool gathers boxes from group members' disks in the room as well as your bags and your own disk; upstream gathered only from your bags and disk, so boxes looting put on a group disk were left there | fix | #68 |
 | 75 | A box the pool attendant refuses for want of silver ("You don't have enough silver on you!") is not counted into the pool or off the silver report; upstream matched only "You don't have that much", so the first answer's total stood and the refused box was counted | fix | #70 |
+| 76 | `;eloot debug` and `;eloot debug file` print " debug is now true/false" (silent on main) | message | #72 |
+| 77 | Overflow, appraisal, sheath and skinning weapon names are matched literally (`Regexp.escape`); main read the name as a pattern | rule | #65 |
+| 78 | A box for a disk waits up to 5 s for the character's disk before it is known whether any disk can take it; main looked first | rule | #65 |
 
-The command-line dispatch is the same text apart from row 61, which moves one
-branch ahead of two others. About 2,100 of the 2,250 lines in Sell are
-untouched.
+The command-line dispatch is the same text apart from the settings branch (row
+61), the debug toggles (row 76) and the branch for a setup window that cannot
+open. About 1,800 of the 1,900 lines in Sell are untouched.
 
 ## ebounty
 
@@ -242,11 +267,11 @@ now done in-process.
 
 | # | Change | Kind | PR |
 |---|---|---|---|
-| 1 | Lich minimum 5.19.0 -> 5.22.0 | rule | #51 |
+| 1 | Lich minimum 5.19.0 -> 5.22.0, and 5.26.0 with 2.0.0 as the pull request; it stops at start below that | rule | #51, #72 |
 | 2 | `;ebounty settings` "recognized names" lists the profile's keys | message | #56 |
 | 3 | Typo "configurtion" fixed | message | #56 |
 | 4 | Unmapped-room message reworded | message | #56 |
-| 5 | `EO.room_id`: anchored, stripped; the unknown-uid text changed. An unknown boundary room ends the heirloom search with a guild error the script reports | rule | #53, #56 |
+| 5 | `EO.room_id`: anchored, stripped; the unknown-uid text changed. An unknown boundary room raises a guild error, which the heirloom search does not catch: the script ends on it | rule | #53, #56 |
 | 6 | Containers ask the feed first; a locked one is never tried | swap | #43, #56 |
 | 7 | Deposit through `keep_silver`: `deposit all` then `withdraw <keep> silver`; upstream sent a misspelt `withdrawl` | swap + fix | #56 |
 | 8 | eloot's settings are read from its profile, before eloot has run | fix | #56 |
@@ -267,10 +292,10 @@ now done in-process.
 | 23 | Stance before forage and search is `Stance.change` | swap | #56 |
 | 24 | Kneeling to forage gives up after 3 tries and forages anyway | rule | #29, #56 |
 | 25 | Kneeling for the heirloom search gives up after 5 tries | rule | #29, #51 |
-| 26 | The forage item falls back to the herb name (upstream sent "forage for ") | fix | #56 |
+| 26 | The forage item falls back to the herb name (upstream raised a TypeError there) | fix | #56 |
 | 27 | Near-herbalist turn-in gives by NPC id, with a settle | rule | #56 |
-| 28 | The hurt check calls `Injured.able_to_search?` first: `_injury` commands after each forage | swap | #56 |
-| 29 | "N of Q foraged" colour; the herb name regex-escaped | message + rule | #56 |
+| 28 | The hurt check calls `Injured.able_to_search?` first, which sends `_injury` when the injuries changed | swap | #56 |
+| 29 | "N of Q foraged" colour | message | #56 |
 | 30 | The heirloom search searches rooms that have loot (upstream skipped them) | fix | #51 |
 | 31 | 213 is stopped by the heirloom options, not the forage options | fix | #56 |
 | 32 | `flag righthand off` is sent before the walk to town | rule | #56 |
@@ -278,28 +303,29 @@ now done in-process.
 | 34 | Garrote recovery and the Bard song stop on the "child already here" path | feature | #56 |
 | 35 | Location names regex-escaped; the boundary list de-duplicated | rule | #56 |
 | 36 | Removed from `EBounty`, `Task` and `EBounty.data`: about 40 methods and readers | removed | #51, #56 |
-| 37 | A guard's rescue and lost-heirloom replies are answers; a guard who does not answer sends the visit to the next guard (upstream raised on nil, and its pattern matched neither reply, so each ask waited out its timeout) | fix | #63 |
+| 37 | A guard's rescue and lost-heirloom replies are answers; a guard who does not answer sends the visit to the next guard (upstream ended the visit there, and its pattern matched neither reply, so each ask waited out its timeout) | fix | #63 |
 | 38 | The setup window's hint for the escort script says escortgo2, the default (upstream's window said ego) | message | #64 |
 
 ## ewaggle
 
-The setup window, command line, target handling and cast passes are unchanged.
+Against the pull request the setup window and the command line are unchanged;
+the rows below are what differs in target handling and the cast passes.
 
 | # | Change | Kind | PR |
 |---|---|---|---|
-| 1 | Lich minimum 5.9.0 -> 5.22.0 | rule | #47 |
-| 2 | Hindered casts give up after 3 tries, with the mana made again before each; only `cast_stackable` looks for `:hindered` | rule | #55 |
-| 3 | Mana bread no longer passes `valid_spell?` | rule | #55 |
+| 1 | Lich minimum 5.9.0 -> 5.22.0, and 5.26.0 in the header with 3.0.0 as the pull request (see row 17 for the check at start) | rule | #47, #72 |
+| 2 | Hindered casts give up after 3 tries; only `cast_stackable` looks for `:hindered`. A refreshable, solid or disk spell that was hindered three times is left uncast for the run, with no message | rule | #55 |
+| 3 | Mana bread for another target (the drop path) no longer passes `valid_spell?`, so an unknown 203 prints nothing; bread for oneself still does | rule | #55 |
 | 4 | Sonic spells on self with a nil setting fall through to a plain cast | rule | #55 |
 | 5 | Wracking with someone watching: waits for mana (upstream spun) | fix | #34 |
 | 6 | Wracking after a walk that found nowhere to cast unseen: not cast (upstream cast it in the last room) | fix | #34 |
-| 7 | `safe_to_wrack` no longer crashes in an empty room | fix | #55 |
+| 7 | `safe_to_wrack?` handles an empty room itself (upstream got the same answer through a nil no-op) | rule | #55 |
 | 8 | The walk back after wander-to-wrack uses `EO.go2` | rule | #55 |
-| 9 | The wander step tolerates dead ends and unmapped rooms | fix | #55 |
+| 9 | The wander step handles dead ends and unmapped rooms itself (upstream got through on nil no-ops), and skips an exit whose scripted travel time is nil | rule | #55 |
 | 10 | "Waiting" messages: form changed; printed after the bail check | message | #55 |
 | 11 | The Symbol of Mana result match is nil-safe | fix | #55 |
 | 12 | `reserve_mana` coerced with `to_i` | rule | #55 |
-| 13 | The armor-buff stamina check answers ready for any zero-mana spell (no effect today) | unclear | #8 |
+| 13 | Withdrawn: the armor-buff stamina check is upstream's condition | rule | #8 |
 | 14 | Removed: `word_wrap`, `check_mana_col`, `check_mana_gos`, `check_mana_voln`, `col_move`, `safe_to_wrack` | removed | #47, #55 |
 | 15 | Debug line dropped from SPELL ACTIVE parsing | message | #55 |
 | 16 | A character the game does not answer SPELL ACTIVE for in time is skipped with a message (upstream cast every spell at them, as if they had none) | fix | #64 |
@@ -321,7 +347,7 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 8 | Herbsack lookup case-insensitive and escaped | rule | #59 |
 | 9 | Removed data keys and code: `EHerbs::Inventory`, `Utility.get_lines`, `Actions.f2p_*` and more | removed | #59 |
 | 10 | The herbalist arrival check when buying during healing; buying waits out another script's walk | feature | #59 |
-| 11 | Roundtime re-send without the 0.2 s pauses | rule | #59 |
+| 11 | Roundtime is waited out through `EO.settle`: the 0.2 s pauses are kept, and cast roundtime is waited too | rule | #59 |
 | 12 | "Won't fit" raises everywhere a put happens; at cleanup the herb is stowed and the run finishes; uncaught from `check` | rule | #59 |
 | 13 | The previous herb is put back before the sack is searched; fallback `stow #id` | rule | #59 |
 | 14 | "Eaten enough" raises; message reworded; uncaught from `check` | message + rule | #59 |
@@ -356,6 +382,11 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 43 | Healing a dead player ends on an unanswered pour or after 20 passes, saying so; bundling potions pours at most ten times and asks with a timeout (upstream repeated without end) | rule | #63 |
 | 44 | Lich minimum 5.9.0 -> 5.22.0, and 5.26.0 with 3.0.0 as upstream; nothing checks the version at start (see row 4) | rule | #49, #72 |
 | 45 | With no herbalist the map can reach (FWI counts only for a premium account or a set trinket), `stock` and `fill` stop before the bank and `--buy` heals from the sack; upstream withdrew silver and then failed to walk to the herbalist | fix | #68 |
+| 46 | Where to stock is the nearest herbalist's location, then the nearest town's; upstream went by the town only | rule | #59 |
+| 47 | `stock` reads the sack again (ANALYZE for a kit) on every run | rule | #59 |
+| 48 | `;eherbs check in` a locked container in the room ends on an uncaught guild error; upstream printed and exited | rule | #59 |
+| 49 | A container in the room that stays closed after one OPEN is read as empty; upstream tried without end | rule | #59 |
+| 50 | A free-to-play withdrawal no longer uses a note already in hand: Lich's `Bank` looks in the STOW default, then the sack | swap | #59 |
 
 ## ecleanse
 
@@ -392,6 +423,7 @@ window are intact. The walks force go2, as upstream's did.
 | 26 | Hive SEARCH answers `:exhausted` straight after the third try | rule | #58 |
 | 27 | Quiet commands are not sent again on "Roundtime" | rule | #58 |
 | 28 | The servant's recovery stops the songs cast for the disarm (upstream left 1011 up, and 213 unless SENSE showed peace) | fix | #63 |
+| 29 | In a room that is not on the map, a walk warns and runs go2 up to three times (`EO.go2`); upstream printed and did not walk | rule | #58 |
 
 ## escortgo2
 
@@ -400,7 +432,7 @@ Every route of upstream's table is present with the same commands.
 | # | Change | Kind | PR |
 |---|---|---|---|
 | 1 | go2's globals and the Vaalor shortcut timing are restored at the end | fix | #56 |
-| 2 | Platinum portal-edge deletion dropped (see Known and open) | removed | #32, #56 |
+| 2 | Platinum portal-edge deletion dropped. Platinum has since shut down, so nothing takes that branch | removed | #32, #56 |
 | 3 | The ambush watch is a DownstreamHook; `$ego2_my_ambush`, `$ego2_staggered_ambush` and the `$ego2_debug` echoes are gone; the cry test is looser | swap + removed | #56 |
 | 4 | Target learning gives up on no answer | rule | #56 |
 | 5 | The "follow" answer is no longer tied to the NPC's noun | rule | #56 |
@@ -425,7 +457,7 @@ Every route of upstream's table is present with the same commands.
 | 3 | 706's creature exclusions removed | rule | #56 |
 | 4 | Start-up disabler probe: no `justice status`, no town or target filter at the start | rule | #56 |
 | 5 | JUSTICE STATUS is waited for five seconds, and no answer counts as justice (upstream waited without end) | rule | #32 |
-| 6 | A custom disabler is used though the character knows no disabler of the table (upstream gave up first) | fix | #32 |
+| 6 | A custom disabler is the one chosen even when the character knows no disabler of the table, but the walk still starts with disablers off then ("No disablers known"), as upstream: it is cast only when a table disabler is known too | rule | #32 |
 | 7 | Task failed: walks back with `EO.go2`, after the current step finishes | rule | #56 |
 | 8 | Standing up outside the Maaghara Labyrinth gives up after 5 tries | rule | #29 |
 | 9 | `stop 1011` on exit moved to an `ensure` (may not complete on kill) | unclear | #56 |
@@ -436,6 +468,8 @@ Every route of upstream's table is present with the same commands.
 | 14 | A number inside an option (`--disabler=617`, `--test:owl2`) is not taken as the destination room | fix | #62 |
 | 15 | TARGET RANDOM waits five seconds for its answer, and learns only the hostile names the game refuses; upstream waited without end and learned every NPC in the room, the child included, and saved them | fix | #64 |
 | 16 | Lich minimum none -> 5.22.0, in the header only: nothing checks the version at start | rule | #45 |
+| 17 | In the Kraken's Fall Logging Colony, 60 s without the child sends the walk back a room and in again; upstream waited there without end | rule | #56 |
+| 18 | The wound test before a disabler is Lich's `Injured.able_to_cast?` (see the shared table) | swap | #23, #56 |
 
 ## ewander
 
@@ -448,7 +482,7 @@ Every route of upstream's table is present with the same commands.
 | 5 | GSIV Confluence: learned exits are wiped even if the room changed mid-check | rule | #57 |
 | 6 | GSIV Confluence: a step starts over ten times at most (upstream retried without end) | rule | #36 |
 | 7 | Either Confluence step does not move when LOOK is not answered or shows no exits | fix | #36 |
-| 8 | Unknown current room: sleeps the delay | fix | #57 |
+| 8 | Withdrawn: upstream slept the delay in an unknown room too | rule | #57 |
 | 9 | `target_random!` takes its room snapshot later | rule | #57 |
 | 10 | An exit whose scripted travel time is nil (closed by the map) is not stepped to; upstream's `is_a?(Proc)` did not match a StringProc, so it could step into one | fix | #62 |
 | 11 | Lich minimum 5.11.0 -> 5.22.0, in the header only: nothing checks the version at start | rule | #44 |
