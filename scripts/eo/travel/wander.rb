@@ -11,6 +11,7 @@ module EO
     # Body parts that come as their own NPC; a named kraken tentacle is a
     # creature in its own right.
     APPENDAGE = /^(?:arm|appendage|claw|limb|pincer|tentacle)s?$|^(?:palpus|palpi)$/i
+    # Kraken tentacles that are creatures in their own right, not an appendage.
     KRAKEN_TENTACLE = /(?:amaranthine|ghostly|grizzled|ancient) kraken tentacle/i
 
     # A step from wherever the character is: the Confluence its own way,

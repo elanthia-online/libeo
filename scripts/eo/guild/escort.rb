@@ -49,7 +49,9 @@ module EO
 
       TASK = /client has hired us to provide a protective escort .* Go to (?:the )?(.*?) and WAIT .* guarantee .*? safety to (.*?) as soon as you can/
       CLIENT_NOUN = /^(?:traveller|magistrate|merchant|scribe|dignitary|official)$/
+      # Creatures too weak to stop and fight on an escort.
       IGNORABLE = /^(?:kobold|rolton|urgh|ridge orc|hobgoblin|velnalin|fire ant)$/
+      # A creature's status that leaves it out of the fight.
       DISABLED = /dead|sleeping|calm|stunned|lying down|prone|sitting|frozen/
       FOLLOWS = /nods and says to you|says to you, "But I already am!"/
       FOLLOW_ANSWERS = /nods and says to you|says to you, "But I already am!"|says to you, "The guild didn't hire you to guide me\."|^The merchant gives you a strange look\.$/
@@ -139,6 +141,10 @@ module EO
           @name = "#{Script.current.name}_ambush"
         end
 
+        # Watch the game: an ambush line marks it ours (the client's cry only
+        # when it names the client), and a new room clears it.
+        #
+        # @return [self]
         def install
           DownstreamHook.add(@name, proc { |line|
             if line =~ /<pushStream id='room'/
@@ -153,6 +159,7 @@ module EO
           self
         end
 
+        # @return [void]
         def remove
           DownstreamHook.remove(@name)
         end
@@ -314,6 +321,7 @@ module EO
           Lich::Messaging.msg('info', "ETA: #{eta} (#{@path.length} rooms to move through).")
         end
 
+        # Put back the go2 settings and Ta'Vaalor times find_path switched off.
         def restore_map
           return if @saved.nil?
           $go2_use_vaalor_shortcut = @saved[:shortcut]
@@ -378,11 +386,18 @@ module EO
           sleep 0.1
         end
 
+        # Walk to a room with the go2 script and wait for it.
+        #
+        # @param room [Integer, String]
         def go2(room)
           start_script('go2', [room.to_s])
           wait_while { running?('go2') }
         end
 
+        # The closest of these rooms by the map, here included.
+        #
+        # @param ids [Array<Integer>]
+        # @return [Room, nil]
         def nearest(ids)
           here = Room.current or return nil
           return Room[here.id] if ids.include?(here.id)
@@ -442,6 +457,8 @@ module EO
           end
         end
 
+        # TARGET each creature here not yet sorted, to learn whether it can be
+        # attacked; the policy keeps the answers.
         def learn_targets
           while (npc = GameObj.npcs.to_a.find { |n| !@policy.targetable.include?(n.name) && !@policy.untargetable.include?(n.name) })
             result = dothistimeout("target ##{npc.id}", 10, /^You are now targeting|^You can't target|^Usage:  TARGET/)
@@ -455,6 +472,8 @@ module EO
           end
         end
 
+        # Hide, when the policy says to and the room allows it. Locks casting
+        # so a spell does not break the hiding.
         def hide
           return unless @policy.hide
           Spell.lock_cast
@@ -465,6 +484,7 @@ module EO
           waitrt?
         end
 
+        # Cast Haste (506) when the policy says to and the room allows it.
         def haste
           return unless @policy.haste
           spell = Spell[506]
@@ -483,6 +503,8 @@ module EO
            Scars.head, Scars.neck, Scars.torso, Scars.limbs, Scars.nerves].max.positive? || (checkhealth + 50) < maxhealth
         end
 
+        # Heal with eherbs when hurt; turned off for the trip when eherbs is
+        # missing or does not fix everything.
         def use_herbs
           return unless @useherbs
           unless Script.exists?('eherbs')
@@ -495,6 +517,9 @@ module EO
           @useherbs = false if hurt?
         end
 
+        # Deal with the room while the client catches up, then a moment more.
+        #
+        # @param checks [Integer] tries before giving up on the client
         def wait_for_client(checks = 10)
           checks.times do
             check_room
@@ -581,6 +606,10 @@ module EO
           end
         end
 
+        # Ride the ferry: board, wait for the crew to lower the gangplank at
+        # the far side, and get off.
+        #
+        # @param boat_room [Integer] the boat's room
         def ferry(boat_room)
           lowered = 'An elven crewmember scrambles back onto the boat and lowers the gangplank.'
           move 'go gangplank'
@@ -607,6 +636,7 @@ module EO
           move 'out'
         end
 
+        # Buy a ticket and ride the mining cart, then wait for the client.
         def mining_cart
           dothistimeout('buy ticket', 10, /^You already bought a ticket.$|^The dwarf .*You now have passage/)
           boarded = false
@@ -631,6 +661,7 @@ module EO
           end
         end
 
+        # Search out the crack, go through it, and search out the opening.
         def crack
           haste
           dothistimeout('search', 5, /You search/)
@@ -652,6 +683,8 @@ module EO
           move 'go opening'
         end
 
+        # Down the misty trail, by the way LOOK TRAIL shows; stays put when the
+        # mist does not show it.
         def misty_trail
           move 'climb boulder'
           check_room

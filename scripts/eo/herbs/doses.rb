@@ -9,6 +9,7 @@ module EO
     module Doses
       module_function
 
+      # The DownstreamHook's name, shared by every script using Doses.
       HOOK = 'eherbs_monitor'
 
       # @return [Hash{String => Integer}]
@@ -22,6 +23,8 @@ module EO
         store[id.to_s]
       end
 
+      # @param id [String, Integer]
+      # @param count [Integer] doses left
       def []=(id, count)
         store[id.to_s] = count
       end
@@ -30,6 +33,8 @@ module EO
         store.key?(id.to_s)
       end
 
+      # @param id [String, Integer]
+      # @return [Integer, nil] the count it had
       def forget(id)
         store.delete(id.to_s)
       end
@@ -43,6 +48,7 @@ module EO
         DownstreamHook.add(HOOK, Monitor.new.to_proc)
       end
 
+      # @return [void]
       def remove
         DownstreamHook.remove(HOOK)
       end
@@ -57,10 +63,15 @@ module EO
           @bought = nil
         end
 
+        # @return [Proc] call, for DownstreamHook
         def to_proc
           method(:call).to_proc
         end
 
+        # Read a game line for dose counts.
+        #
+        # @param line [String]
+        # @return [String] the line, unchanged
         def call(line)
           store = Doses.store
           @last_left = Regexp.last_match(1) if line =~ /<left exist="([0-9]+)"/

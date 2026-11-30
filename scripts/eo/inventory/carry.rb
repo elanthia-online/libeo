@@ -22,7 +22,9 @@ module EO
     SILVER_LBS = 1 / 160.0
     # A gem the feed rounds down to 0 lbs: 100 gems weigh 10 lbs.
     GEM_LBS = 0.1
+    # Pounds of capacity the SimuCoin encumbrance reduction adds.
     SIMU_REDUCTION = 100
+    # Pounds of capacity per Porter rank.
     PORTER_LBS = 2
     # Spells that raise the Strength bonus, each bonus point worth 2 STR.
     STR_SPELLS = { 509 => 15, 606 => 10 }.freeze
@@ -183,6 +185,7 @@ module EO
     # INVENTORY LOCATION's heading for the armor; a shirt or tunic that is
     # clothing is listed under "Slipped into, on your chest:".
     ARMOR_PLACE = /\AOver your chest:/
+    # A line of INVENTORY LOCATION naming a place on the body.
     PLACE = /\A\S.*:\s*\z/
     INSPECTED = /You carefully inspect/
     INSPECT_ARMOR = /conclude that it is ([a-z ]+?) armor that covers ([^.]+)\./
@@ -397,6 +400,9 @@ module EO
       (Settings.read(:libeo_carry) || {}).transform_keys(&:to_sym)
     end
 
+    # Save values into what is remembered, keeping the rest.
+    #
+    # @return [void]
     # @api private
     def remember(**values) = Settings.save_profile('libeo_carry', state.merge(values))
 

@@ -12,6 +12,7 @@ module EO
     HINDERED = /^\[Spell Hindrance for/
     # Casts tried while hindrance stops them, before giving up (bigshot's cast_spell max_attempts).
     MAX_HINDERED = 3
+    # A player's answer to SIGN OF RECOGNITION.
     WRACK_SIGN = /^You (?:touch|scratch|rub|tap|point to) your (?:right|left) (?:eyebrow|nostril|earlobe|shoulder|cheek) with your (?:right|left) (?:pinky|forefinger|thumb|index finger)/
 
     # How many casts of +spell+ one CAST may carry, by the character's lore
@@ -144,6 +145,14 @@ module EO
       end
     end
 
+    # Make up the mana with Sign of Wracking, cast where no one who would
+    # object can see it (or after a walk to such a room, when allowed);
+    # otherwise wait for mana or spirit.
+    #
+    # @param spell [Spell]
+    # @param n [Integer] casts wanted
+    # @param resources [Resources]
+    # @return [Symbol] :ready or :bail
     # @api private
     def wrack(spell, n, resources)
       wracking = Spell[9918]
@@ -189,6 +198,13 @@ module EO
       unseen
     end
 
+    # Make up the mana with Sigil of Power, waiting for mana when the sigil
+    # cannot be afforded.
+    #
+    # @param spell [Spell]
+    # @param n [Integer] casts wanted
+    # @param resources [Resources]
+    # @return [Symbol] :ready or :bail
     # @api private
     def sigil_of_power(spell, n, resources)
       power = Spell[9718]
@@ -206,6 +222,12 @@ module EO
       :ready
     end
 
+    # Make up the mana with Symbol of Mana, waiting out its cooldown.
+    #
+    # @param spell [Spell]
+    # @param n [Integer] casts wanted
+    # @param resources [Resources]
+    # @return [Symbol] :ready, :bail, or :no_favor when the symbol is refused
     # @api private
     def symbol_of_mana(spell, n, resources)
       until mana_for?(spell, n, resources)

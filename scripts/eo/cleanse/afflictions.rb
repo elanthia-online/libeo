@@ -8,6 +8,7 @@ module EO
     module Afflictions
       module_function
 
+      # Rooms where berserking out of a stun is not tried.
       ESCAPE_ROOMS = ['The Belly of the Beast', 'Ooze, Innards'].freeze
 
       # @return [Boolean] poisoned, Wall of Thorns included
@@ -198,6 +199,9 @@ module EO
         sleep 0.1 while checkstunned
       end
 
+      # Stand up with the stunman maneuver while stunned and not standing.
+      #
+      # @return [void]
       # @api private
       def stunman_stand
         until standing? || !checkstunned

@@ -20,6 +20,7 @@ module EO
       'small puddle', 'vathor club'
     ].freeze
 
+    # Nouns of room objects that are never loot.
     REJECT_NOUNS = %w[cloud cyclone door gangplank kitten maw mist muck puppy space staircase].freeze
 
     # Someone's floating disk, by its many nouns ("Ann disk", "Bob coffer").

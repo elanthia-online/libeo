@@ -117,6 +117,7 @@ module EO
 
       # Hinterwilds: the tavernkeeper guard moves, so ask the alchemist instead.
       HINTERWILDS_MOVING_GUARD_UIDS = %w[7503252 7503251].freeze
+      # Where the moving Hinterwilds guard's task is asked instead (the alchemist).
       HINTERWILDS_GUARD_ROOM = 'u7503253'
 
       # Escort tasks: the pickup wording and the destination town, to a trip name

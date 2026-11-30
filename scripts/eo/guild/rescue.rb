@@ -39,6 +39,7 @@ module EO
         13022005 => 13022015, 13022025 => 13022015, 13022015 => 13022035,
         13022035 => 13022045, 13022045 => 13022005,
       }.freeze
+      # The room the root climbs out to.
       MAAGHARA_OUT_UID = 13021008
 
       # Rooms a child gets stuck on the way into, by uid, and the seconds to

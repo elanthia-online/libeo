@@ -14,6 +14,7 @@ module EO
     # The loot names that are a magic globe to dispel; the first two cannot
     # be targeted and are cast at as they are.
     MAGIC_GLOBES = /silvery blue globe|spiraling ghostly rift|chaotic spatial anomaly/i
+    # Globes TARGET will not take; they are cast at without it.
     UNTARGETABLE_GLOBES = /silvery blue globe|spiraling ghostly rift/
     RUNESTONES = /pale hovering runestone/i
     # Clouds a dispel does not answer. The acidic mist takes a breeze.
@@ -30,6 +31,7 @@ module EO
       /^You discern that you are the origin of .+ and decide against targeting yourself\.$/,
       /^Suspecting that .+ is the origin of .+, you turn your attention towards \w+!$/
     )
+    # TARGET's answer when a hazard can be cast at.
     TARGET_OK = /^Suspecting that .+ is the origin of .+, you turn your attention towards \w+!$/
 
     # The choices a driver's settings make, under ecleanse's setting names.
@@ -115,6 +117,10 @@ module EO
         @ids = []
       end
 
+      # Refuse an id, dropping the oldest past the cap.
+      #
+      # @param id [String, Integer]
+      # @return [self]
       def <<(id)
         @ids << id.to_s
         @ids.shift while @ids.size > @max

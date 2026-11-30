@@ -15,6 +15,7 @@ module EO
   # load rather than at the call.
   OLDEST_SUPPORTED = '0.1.0'.freeze
 
+  # Raised by EO.require when the library and the script do not match.
   class VersionError < StandardError; end
 
   # Too new a request means the script is ahead of the library the user has;

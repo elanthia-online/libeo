@@ -69,9 +69,13 @@ module EO
         @tier = nil
       end
 
+      # @return [String] the container's id
       def id = @obj.id
+      # @return [String] the container's name
       def name = @obj.name
+      # @return [String] the container's noun
       def noun = @obj.noun
+      # @return [String] the container as Lich shows it
       def to_s = @obj.to_s
 
       # The container named in the settings, from the inventory.
@@ -156,6 +160,7 @@ module EO
         :open
       end
 
+      # @return [String, nil] the game's answer
       def close
         dothistimeout("close ##{id}", 5, CLOSE)
       end
@@ -177,6 +182,10 @@ module EO
         end
       end
 
+      # The herbs among items, sorted by form.
+      #
+      # @param items [Array<GameObj>]
+      # @return [Hash{Symbol => Array<GameObj>}]
       # @api private
       def by_form(items)
         herbs = items.select { |h| h.type == 'herb' }
@@ -208,6 +217,11 @@ module EO
         items
       end
 
+      # The known herbs in a room container, by LOOK with its preposition.
+      # A closed one is opened and looked in once more.
+      #
+      # @return [Array<GameObj>]
+      # @raise [Guild::Error] when it is locked
       # @api private
       def room_contents
         listing = nil
