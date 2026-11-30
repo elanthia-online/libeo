@@ -437,9 +437,6 @@ rescue ELoot::RoomScopeError => e
 end
 before_dying { ELoot.release_room_lease(eloot_load_token) }
 
-# Check version of Lich for compatibility
-# A libeo loaded earlier in this Lich session may be older than this script
-# needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
 begin
   Script.loadlib('libeo')
@@ -3440,28 +3437,10 @@ module ELoot # Gem and Reagent hoarding
       EO::Locker.leave(way_out: Hoard.typed_locker_verbs? ? ELoot.data.che_exit : nil)
     end
 
-    # The character's own CHE lockers in a town, as go2's "locker" target finds them:
-    # the locker rooms themselves, or if none are mapped, the entrances to them.
-    # Returns [] for characters with no CHE so the manual room list can take over.
-    # Tags are checked first so the (comparatively slow) town lookup only runs on the
-    # handful of rooms that belong to this house.
-    # Names for the same place: "the town of Kraken's Fall" and "Kraken's Fall". The map also
-    # calls Teras Isle "Kharam-Dzu" and puts the Isle of Four Winds lockers in "Mist Harbor"
-    # (the pairs build_premium_locker_inventory translates), and puts the house lounge
-    # lockers reached from Ta'Illistim in a hidden area it calls "the Lost Home".
-    # The town room id of the house's lockers in the named town (as LOCKER INFO reports it),
-    # or nil if the house has no mapped lockers there.
-    # Where a non-premium house member's single locker is, straight from LOCKER INFO
-    # ("Your locker is currently located in the town of Kraken's Fall."). nil if unknown.
-    # Lines that arrived after `before` was taken. reget returns the last N lines, so the
-    # new ones are whatever follows the longest run of `before`'s tail that `after` starts with.
     def self.locker_elsewhere?
       @locker_elsewhere == true
     end
 
-    # Reachable rooms only, nearest to where we're standing first. Room#dijkstra is
-    # deliberately called without a destination list: given an Array it stops at the
-    # first listed room it reaches, which would drop every other candidate.
     # The typed CHE entry/exit verbs belong to the typed rooms; lockers picked from the
     # map tags are entered and left the way the map (or the room's opening) says.
     def self.typed_locker_verbs?
@@ -3493,18 +3472,6 @@ module ELoot # Gem and Reagent hoarding
       Hoard.nearest_first(tagged.empty? ? manual : tagged)
     end
 
-    # A booth room itself (as opposed to the room outside it) picked from the map tags.
-    # [room before the booth on our route, the map's move into the booth], or nil if the
-    # route isn't a plain last step we can take ourselves. Integer destination, so
-    # dijkstra stops as soon as it reaches the booth.
-    # Takes a mapped move (a command string, or a proc for scripted moves). Returns true
-    # if we ended up in the room; nil/false if the game refused us.
-    # Gets inside a locker. Returns true once in the booth; false if it was occupied or
-    # otherwise unusable (the caller moves on to the next one).
-    #
-    # For a booth room we go2 only as far as the room outside it and take the last step
-    # ourselves. go2 treats a refused step as a broken route: it retries the same move,
-    # disables the edge, then gives up, which is slow, noisy and hides why it failed.
     # Tries every locker in turn, nearest first, waiting between rounds. Returns true
     # once inside one, false after LOCKER_MAX_PASSES rounds with none available.
     def self.enter_any_locker(lockers)
@@ -5828,13 +5795,6 @@ module ELoot # Sells the loot
       Loot.box_loot(box, "Town Locksmith", ELoot.data.silver_breakdown)
     end
 
-    # Order boxes for a locksmith pool drop-off. A box already in hand goes first;
-    # otherwise the drop-off loop hands it in on another box's turn, then fails to find
-    # it when its own turn comes. Pure (all state passed in) so it can be specced.
-    # @param held [Array<GameObj>] both hands
-    # @param found [Array<GameObj>] boxes found in containers
-    # @param passed [Array<GameObj>] boxes handed to locksmith_pool
-    # @return [Array<GameObj>]
     # Order boxes for a locksmith pool drop-off, one in hand first (libeo's).
     def self.pool_box_order(held:, found:, passed:) = EO::Locksmith::Pool.order(held: held, found: found, passed: passed)
 
@@ -5852,7 +5812,6 @@ module ELoot # Sells the loot
 
       percent = ELoot.data.settings[:sell_locksmith_pool_tip_percent] ? ' PERCENT' : ''
       pool_count = 0
-      nil
 
       # if we're here, assume we will empty out the disk
       ELoot.reset_disk_full
@@ -5965,11 +5924,8 @@ module ELoot # Sells the loot
 
     POOL_LIST_HEADER = EO::Locksmith::Pool::LIST_HEADER unless defined?(POOL_LIST_HEADER)
 
-    # Boxes in the pool that are not yet ready to return. The list comes from the
-    # "ask about list" output; issue_command hands back what it has when it times out,
-    # so a list cut short falls back to the whole server buffer (reget), as long as
-    # this list's header was seen (otherwise the buffer's last list may be an old one).
-    # Boxes in the pool that are not yet ready to return.
+    # Boxes in the pool that are not yet ready to return (libeo's), with a word when
+    # the list came back cut short.
     def self.locksmith_pool_count(worker)
       depth, whole = EO::Locksmith::Pool.depth(worker)
       ELoot.msg(type: "info", text: " The locksmith pool list came back incomplete; pool depth may be off") unless whole
