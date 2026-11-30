@@ -14,7 +14,16 @@
               game: Gemstone
               tags: healing, herbs
           requires: Lich >= 5.22.0
-           version: 2.6.1
+           version: 2.6.2
+  2.6.2 (2026-11-29)
+    - fix: with no herbalist in reach (a ship with no route to FWI), stock and fill stop
+      before the bank, and --buy heals from what you carry; it withdrew silver and then could
+      not walk to the herbalist. FWI counts when your account or trinket can get there
+    - ;eherbs help lists ;eherbs load, which reads a changed herb container or kit again
+    - fix: stock from a place with no herb shop of its own (the Contempt) buys at the
+      herbalist it walks to; it said "fully stocked" and bought nothing
+    - fix: stock with a Survivalist's Kit counts solid and liquid doses apart on every run;
+      after the first run of a session it added them together and bought nothing
   2.6.1 (2026-11-14)
     - fix: healing a dead player stops when a pour is not answered, and after 20 passes, and
       says so; it poured again for ever. Bundling potions pours at most ten times and does
@@ -701,8 +710,12 @@ module EHerbs
 
     def self.use_herbs
       before_sack = EHerbs.data[:return_to_stow] ? -> { Utility.go2(EHerbs.data[:start_room].id.to_s) } : nil
+      buy = EHerbs.data[:buy_missing] && Utility.herbalist_reachable?
+      if EHerbs.data[:buy_missing] && !buy
+        _respond Msg.monsterbold(' No herbalist can be reached from here; healing with what you carry, buying nothing.')
+      end
       result = EO::Herbs::Heal.use(sack: sack, policy: policy, used: EHerbs.data[:used_herbs],
-                                   buy: EHerbs.data[:buy_missing] ? ->(type) { Actions.buy_for_healing(type) } : nil,
+                                   buy: buy ? ->(type) { Actions.buy_for_healing(type) } : nil,
                                    before_sack: before_sack)
       case result.outcome
       when :must_take
@@ -772,6 +785,7 @@ module EHerbs
       end
       missing = EO::Herbs::Shop.missing_types(sack.contents)
       unless missing.empty?
+        Utility.assert_herbalist_reachable
         EHerbs.data[:silvers] = Utility.check_silver
         Actions.withdraw unless EHerbs.data[:silvers] > 4000
         Utility.go2('herbalist')
@@ -794,10 +808,16 @@ module EHerbs
     end
 
     # Where herbs are bought from here: this location when it sells them,
-    # else the nearest town.
+    # else that of the herbalist go2 will walk to (FWI from a ship with no
+    # shop of its own), else the nearest town.
     def self.shop_location
       here = Room.current.location
-      EHerbs.location_stocked?(here) ? here : Room[Room.current.find_nearest_by_tag('town')].location
+      return here if EHerbs.location_stocked?(here)
+      [Room.current.find_nearest_by_tag('herbalist'), Room.current.find_nearest_by_tag('town')].each do |id|
+        place = id && Room[id]&.location
+        return place if EHerbs.location_stocked?(place)
+      end
+      here
     end
 
     # The shopping list for these categories, kept where the listing reads it.
@@ -810,6 +830,9 @@ module EHerbs
       both = false
       Utility.assert_herbsack_var
       script_var2 = Script.current.vars[2].downcase
+      # a kit remembered from earlier this session is not ANALYZEd again, so
+      # this run's sack would not know it is one and count both forms together
+      sack.analyze! if sack.survival_kit.nil? && sack.carried?
 
       if Room.current.location =~ /Icemule Trace|the Pinefar Trading Post|the town of Kharam-Dzu|Ta'Illistim|Cysaegir|the hamlet of Ravelin|Zul Logoth/ && !sack.survival_kit
         _respond
@@ -819,6 +842,7 @@ module EHerbs
         exit
       end
 
+      Utility.assert_herbalist_reachable
       Utility.warn_unset_stock_percent
       sack.open
       if script_var2.nil? || (script_var2 =~ /potions|herbs|major|minor|missing|severed|blood|combined/)
@@ -1075,6 +1099,9 @@ module EHerbs
       respond '   Primarily intended for survival kits but will work for ordinary containers also.'
       respond "   #{$clean_lich_char}#{Script.current.name} set stock <percent>"
       respond
+      respond ' After changing to another herb container or Survivalist\'s Kit, to read it again:'
+      respond "   #{$clean_lich_char}#{Script.current.name} load"
+      respond
       respond ' Optionally you can specify if you only want herbs or potions:'
       respond "   #{$clean_lich_char}#{Script.current.name} stock [herbs|potions]"
       respond
@@ -1321,6 +1348,22 @@ module EHerbs
     end
 
     def self.find_herbsack = EHerbs.sack.obj
+
+    # Whether go2 can reach a herbalist from here. The map times the FWI
+    # teleport only for a premium account or a set trinket, so FWI counts
+    # exactly when it can be reached.
+    def self.herbalist_reachable?
+      return false if Room.current.nil? || Room.current.id.nil?
+      !Room.current.find_nearest_by_tag('herbalist').nil?
+    end
+
+    # Stop before the bank when no herbalist can be reached.
+    def self.assert_herbalist_reachable
+      return if herbalist_reachable?
+      _respond Msg.monsterbold(' No herbalist can be reached from here, so nothing was bought or withdrawn.')
+      EHerbs.sack.close if EHerbs.sack.close_after
+      exit
+    end
 
     def self.go2(place)
       # before the test for being there: a shop or a bank wants you seen

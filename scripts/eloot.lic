@@ -15,10 +15,13 @@
               game: Gemstone
               tags: loot
           required: Lich >= 5.22.0
-           version: 2.18.10
+           version: 2.18.11
 
   Improvements:
   Major_change.feature_addition.bugfix
+  v2.18.11 (2026-11-29)
+    - with Use Group Disks on, the locksmith pool also takes the boxes on group members' disks
+      in the room; it only took those in your bags and your own disk
   v2.18.10 (2026-11-23)
     - fix: eloot could pause with "Failed to store the promissory note" after a shop bought
       everything in a container that had filled up earlier in the trip
@@ -2818,6 +2821,14 @@ module ELoot # Game utility type methods, over libeo
     if ELoot.data.settings[:use_disk]
       EO.settle
       items += ELoot.disk_contents.find_all { |obj| obj.type =~ /box/ }
+    end
+
+    # the group's disks here in the room, which looting may have put boxes on
+    if ELoot.data.settings[:use_disk] && ELoot.data.settings[:use_disk_group]
+      EO::Boxes.disks(group: true).reject { |d| d.name == Char.name }.each do |d|
+        disk = ::Disk.find_by_name(d.name) or next
+        items += EO::Containers.fresh_contents(disk).find_all { |obj| obj.type =~ /box/ }
+      end
     end
 
     ELoot.msg(type: "debug", text: "box_list before: #{items}")
