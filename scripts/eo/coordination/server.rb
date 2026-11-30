@@ -85,7 +85,6 @@ module EO
 
             @stopping = false
             @server = @server_factory.call(@host, @port)
-            @server.setsockopt(Socket::SOL_SOCKET, Socket::SO_REUSEADDR, 1) rescue nil
             @port = @server.addr[1]
             @thread = @accept_thread_factory.call do
               Lich.log("info: EO Coordination accept thread started pid=#{Process.pid} port=#{@port}") if defined?(Lich) && Lich.respond_to?(:log)
