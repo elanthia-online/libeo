@@ -15,7 +15,7 @@ run in the game.**
 |---|---|---|---|
 | eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.1 | #52, #54, #65, #68, #72 |
 | ebounty | PR #2579 (2.0.0) | 2.0.1 | #51, #56, #72 |
-| ewaggle | PR #2580 (3.0.0) | 3.0.0 | #47, #55, #72 |
+| ewaggle | PR #2580 (3.0.0) | 3.0.1 | #47, #55, #72 |
 | eherbs | PR #2587 (3.0.0) | 3.0.1 | #49, #59, #68, #72 |
 | ecleanse | PR #2588 (3.0.0) | 3.0.1 | #48, #58, #72 |
 | echild | main (1.20.4) | 1.23.3 | #45, #56 |
@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.64.1. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.64.2. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 

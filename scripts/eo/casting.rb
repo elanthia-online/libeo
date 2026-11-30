@@ -333,10 +333,11 @@ module EO
     # Summon bread and leave it on the ground for someone else.
     #
     # @param resources [Resources]
+    # @param check [Proc, nil] see summon_bread
     # @return [void]
-    def drop_bread(resources = Resources.new)
+    def drop_bread(resources = Resources.new, check: nil)
       empty_hand
-      bread = summon_bread(resources)
+      bread = summon_bread(resources, check: check)
       if bread
         3.times do
           break unless Hands.holding?(bread)

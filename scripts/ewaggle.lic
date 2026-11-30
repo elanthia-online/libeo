@@ -8,10 +8,14 @@
           game: gs
           tags: magic, utility, spell
       required: Lich >= 5.26.0
-       version: 3.0.0
+       version: 3.0.1
 
   Version Control:
     Major_change.feature_addition.bugfix
+  3.0.1 (2026-11-30)
+    - fix: out of mana for mana bread made for someone else, ewaggle bails or stops using a
+      mana source as for any other cast; it went on to the next spell without a word.
+      Needs libeo 0.64.2
   3.0.0 (2026-11-30)
     - carries the changes of the WebUI pull request (elanthia-online/scripts#2580)
     - header floor Lich 5.26.0 (the setup window needs Lich's WebUI); the command line
@@ -106,8 +110,8 @@
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
 Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.52.1')
-EO.require('0.52.1')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.2')
+EO.require('0.64.2')
 # Floor for the command line (libeo's casting needs 5.22.0); only ;ewaggle setup
 # needs the header's 5.26.0 (WebUI).
 Script.require_lich_version!('5.22.0')
@@ -809,8 +813,6 @@ module Ewaggle
   end
 
   # 203 food is whatever new item lands in hand after the cast, so custom food nouns just work (libeo's)
-  def self.summon_bread = EO::Casting.summon_bread(Casting.resources, check: ->(spell) { Casting.check_mana(spell, 1) })
-
   def self.eat_bread(bypass_check: false)
     return unless Ewaggle.data.settings[:use_203] || bypass_check
     return unless Ewaggle.valid_spell?(Spell[203])
@@ -1099,7 +1101,8 @@ module Ewaggle
     if target == Char.name
       Ewaggle.eat_bread(bypass_check: true)
     else
-      EO::Casting.drop_bread(Casting.resources)
+      # its own check, as for bread it eats: out of mana it bails or stops using a source, as any cast
+      EO::Casting.drop_bread(Casting.resources, check: ->(spell) { Casting.check_mana(spell, 1) })
     end
   end
 

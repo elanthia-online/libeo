@@ -123,4 +123,25 @@ RSpec.describe EO::Casting do
     r = described_class::Resources.new(reserve: '20')
     expect([r.reserve, r.source, r.bail, r.wander_to_wrack]).to eq([20, nil, false, false])
   end
+  describe 'bread for someone else' do
+    let(:calls) { [] }
+
+    before do
+      log = calls
+      allow(described_class).to receive(:empty_hand)
+      allow(described_class).to receive(:fill_hand)
+      allow(described_class).to receive(:summon_bread) { |_resources, check: nil| log << check && nil }
+    end
+
+    it "hands the caller's own wait for mana on to the summoning" do
+      check = ->(_spell) { :waited }
+      described_class.drop_bread(described_class::Resources.new, check: check)
+      expect(calls).to eq([check])
+    end
+
+    it 'summons with the library wait when the caller gives none' do
+      described_class.drop_bread
+      expect(calls).to eq([nil])
+    end
+  end
 end

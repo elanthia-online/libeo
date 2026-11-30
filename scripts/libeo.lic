@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.1')
-    EO.require('0.64.1')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.2')
+    EO.require('0.64.2')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,13 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.64.1
+       version: 0.64.2
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.64.2 (2026-11-30)
+    - bugfix: EO::Casting.drop_bread takes check:, the caller's own wait for mana, as eat_bread does; without
+      it a caller could not act on :bail or :no_favor for bread made for someone else
   v0.64.1 (2026-11-30)
     - bugfix: EO::Guild::Disablers.any? counts a forced disabler that can be cast, so EO::Guild::Rescue starts
       with disablers on for a character whose only disabler is the forced one; it said "No disablers known"
