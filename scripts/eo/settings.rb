@@ -148,7 +148,9 @@ module EO
     def self.load_profile(script, name: Char.name)
       path = profile_path(script, name: name)
       settings = File.exist?(path) ? read_file(path) : nil
-      hold(script, settings) if name == Char.name
+      # Lich's name for the character is empty until the login is done: no
+      # profile found then is nobody's, and is not held as this character's
+      hold(script, settings) if name == Char.name && !name.to_s.empty?
       settings
     end
 

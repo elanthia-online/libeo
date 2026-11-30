@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.5')
-    EO.require('0.64.5')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.6')
+    EO.require('0.64.6')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,13 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.64.5
+       version: 0.64.6
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.64.6 (2026-11-30)
+    - bugfix: libeo run before Lich knows the character no longer takes every e-script to have no settings
+      for the rest of the session; a profile is read again once the character is known
   v0.64.5 (2026-11-30)
     - bugfix: a settings file that cannot be read is set aside beside one set aside earlier (.bad.2, .bad.3)
       and no longer takes its place, so the first one, the likeliest to hold the player's settings, is kept

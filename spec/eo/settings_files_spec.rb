@@ -170,6 +170,19 @@ RSpec.describe EO::Settings, 'profile files' do
       expect(File.exist?("#{described_class.profile_path('ebounty')}.bad")).to be(true)
     end
 
+    it 'reads nothing before Lich knows the character, and reads the profile once it does' do
+      described_class.save_profile('echild', { a: 1 })
+      stub_const('Char', Struct.new(:name).new(''))
+      described_class.instance_variable_set(:@held, {})
+      described_class.preload(%w[echild])
+      expect(described_class.read(:echild)).to be_nil
+      expect(described_class.load_profile('echild')).to be_nil
+      expect(said).to be_empty
+
+      stub_const('Char', Struct.new(:name).new('Nisugi'))
+      expect(described_class.read(:echild)).to eq(a: 1)
+    end
+
     it 'says which script it could not read when something else goes wrong' do
       allow(described_class).to receive(:load_profile).with('ebounty').and_raise(IOError, 'disk')
       allow(described_class).to receive(:load_profile).with('echild')
