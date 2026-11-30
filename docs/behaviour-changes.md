@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.9. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.10. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -260,6 +260,7 @@ These recur; the script tables do not repeat the detail.
 | 81 | A GIVE answered "Why don't you try that again with a box in your right hand?" ends there; upstream waited three seconds, sent the confirm and waited three more | fix | |
 | 82 | A box the pool refuses for want of silver is put back in its bag, with a message, before the next box. Upstream left it in hand: every box after it was swapped out of the right hand and given with nothing in it, six seconds each, and none went in | fix | |
 | 83 | A box on its way to a disk waits for your own disk first (up to five seconds, and only when it has not arrived), then looks whether any disk has room. Upstream looked first and did not wait with every disk marked full. The wait is first here because a full disk can still take the box in place of a lighter one | rule | |
+| 84 | A creature whose skin "has been ruined with alchemical components" (an OSA ship captain) is learned as unskinnable at the first try. Upstream looks for that answer but does not wait for it, so it waits two seconds, learns nothing and tries again at every kill | fix | |
 
 The command-line dispatch is the same text apart from the settings branch (row
 61), the debug toggles (row 76) and the branch for a setup window that cannot

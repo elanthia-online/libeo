@@ -12,14 +12,15 @@ module EO
     # What never skins, whoever tries.
     NEVER = /(?:ethereal|ghostly|unwordly|Grimswarm|child)/
 
+    # e.g. OSA ship captains: the skin has been ruined with alchemical components
+    UNSKINNABLE = /You cannot skin|ruined with alchemical components/
+    # What SKIN is waited on for: every answer .skin acts on is in it
     RESULT = Regexp.union(
       /You skinned/i, /You botched/i, /already been/i, /cannot skin/i, /must be a member/i, /can only skin/i,
       /You are unable to break through/i, /You break through the crust of the/i, /You crack open a portion/i,
-      /Because your account is free/i, /it's not possible to get a worthwhile/i
+      /Because your account is free/i, /it's not possible to get a worthwhile/i, UNSKINNABLE
     )
     BROKE_OPEN = Regexp.union(/You break through the crust of the .+ and withdraw (.+)!/i, /You crack open a portion of the .+ and uncover (.+)!/i)
-    # e.g. OSA ship captains: the skin has been ruined with alchemical components
-    UNSKINNABLE = /You cannot skin|ruined with alchemical components/
 
     # The creatures eloot's settings say not to skin: its critter
     # exclusions as whole words, and its skin exclusions.
