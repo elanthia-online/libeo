@@ -95,6 +95,23 @@ RSpec.describe 'Bounded coordination-library transport' do
     expect(handler).to have_received(:call).once
   end
 
+  it 'logs the first wrong token, then one line a minute that counts the rest' do
+    logged = []
+    stub_const('Lich', Module.new { define_singleton_method(:log) { |text| logged << text } })
+    start_server(max_clients: 4)
+    refused = -> { logged.grep(/unauthorized/) }
+    denied = client_class.new(host: '127.0.0.1', port: @server.port, auth_token: 'wrong', timeout: 0.5)
+
+    5.times { expect(denied.snapshot).to eq(ok: false, error: 'unauthorized') }
+    expect(refused.call).to eq(['warning: EO Coordination unauthorized local request rejected'])
+
+    # a minute later
+    @server.instance_variable_set(:@refusal_logged, frame.now - server_class::REFUSAL_LOG_SECONDS - 1)
+    expect(denied.snapshot).to eq(ok: false, error: 'unauthorized')
+    expect(refused.call.last).to eq('warning: EO Coordination 5 unauthorized local requests rejected')
+    expect(refused.call.size).to eq(2)
+  end
+
   it 'rejects a frame over the limit, and takes one of exactly the limit' do
     handler = spy('request handler')
     allow(handler).to receive(:call).and_return(ok: true, payload: {})

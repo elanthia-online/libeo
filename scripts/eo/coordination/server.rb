@@ -21,6 +21,12 @@ module EO
         # @return [Numeric]
         READ_TIMEOUT = 1
 
+        # Seconds between log lines about refused requests. A line for each
+        # would let any local process fill Lich's log by guessing.
+        #
+        # @return [Numeric]
+        REFUSAL_LOG_SECONDS = 60
+
         attr_reader :host, :port
 
         # @param host [String]
@@ -61,6 +67,8 @@ module EO
           @client_threads = []
           @client_sockets = {}
           @stopping = false
+          @refused = 0
+          @refusal_logged = nil
         end
 
         # Starts the TCP server and accept loop.
@@ -388,10 +396,29 @@ module EO
         private :authorized?
 
         def unauthorized_response
-          Lich.log('warning: EO Coordination unauthorized local request rejected') if defined?(Lich) && Lich.respond_to?(:log)
+          log_refusal
           { ok: false, error: 'unauthorized' }
         end
         private :unauthorized_response
+
+        # Logs the first refused request, and after that one line every
+        # REFUSAL_LOG_SECONDS that counts the refusals since the last.
+        #
+        # @return [void]
+        def log_refusal
+          count = @mutex.synchronize do
+            @refused += 1
+            now = BoundedFrame.now
+            next nil if @refusal_logged && now - @refusal_logged < REFUSAL_LOG_SECONDS
+
+            @refusal_logged = now
+            @refused.tap { @refused = 0 }
+          end
+          return unless count && defined?(Lich) && Lich.respond_to?(:log)
+
+          Lich.log(count == 1 ? 'warning: EO Coordination unauthorized local request rejected' : "warning: EO Coordination #{count} unauthorized local requests rejected")
+        end
+        private :log_refusal
 
         # Records a spawned client handler thread for later shutdown cleanup.
         #
