@@ -299,7 +299,10 @@ module EO
     # @param save [Proc, nil] writes the settings back
     # @param corpses [Proc] returns the dead to skin and search
     # @param floor_loot [Boolean]
-    # @return [EO::Loot::Pass]
+    # @return [EO::Loot::Pass] to run room after room. A bag that refused
+    #   an item is passed over from then on, as eloot does with Track Full
+    #   Containers on: tell it with Pass#forget_full once the bags have been
+    #   emptied. With that setting off each pass tries every bag again
     def self.build(settings, say:, save: nil, corpses: -> { GameObj.dead.to_a }, floor_loot: true)
       unlootable = nil
       context = Context.from_settings(settings, say: say, save: save, unlootable: ->(obj) { unlootable.call(obj) })
@@ -314,7 +317,10 @@ module EO
       skin = (-> { Skinning::Pass.new(context, corpses: corpses.call, hands: handler, ensure_items: ->(**) {}) } if settings[:skin_enable])
       Pass.new(context, floor: floor, hands: handler, corpses: corpses, skin: skin, floor_loot: floor_loot,
                         stance: Hooks.stance(context), coin_hand: -> {}, return_hands: -> { handler.return_hands },
-                        ready: -> { Hooks.disks(context) })
+                        ready: lambda {
+                          Hooks.disks(context)
+                          context.stow.full = {} unless settings[:track_full_sacks]
+                        })
     end
   end
 end

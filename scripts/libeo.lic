@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.7')
-    EO.require('0.62.7')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.63.0')
+    EO.require('0.63.0')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,16 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.62.7
+       version: 0.63.0
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.63.0 (2026-11-30)
+    - feature: EO::Loot::Pass#forget_full, for the script that drives a pass to call once the bags have been
+      emptied: a bag that refused an item was passed over for as long as the pass was kept, and nothing ever
+      cleared it
+    - bugfix: a pass built by EO::Loot.build with Track Full Containers off (track_full_sacks) tries every bag
+      again each time it starts, as eloot does
   v0.62.7 (2026-11-30)
     - bugfix: a box EO::Stow moves aside (#make_room, #disk_slot) that the disk or bag it was going to refuses
       goes back where it came from; it was left in the hand, in no bag, and the move was tried again for the

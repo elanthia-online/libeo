@@ -47,6 +47,16 @@ module EO
         @last = nil
       end
 
+      # Forget which bags were found full, so each is tried again: for the
+      # driver to call once the bags have been emptied (after selling, say).
+      # The pass is run room after room and never learns that by itself.
+      #
+      # @return [void]
+      def forget_full
+        @context.stow.full = {}
+        nil
+      end
+
       # The whole pass.
       #
       # @return [void]

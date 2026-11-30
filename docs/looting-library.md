@@ -103,6 +103,11 @@ Lich's READY list is trusted.
   `single_drag` answers `:full` (nothing has room) or `:no_default` (no default bag is
   set), and the pass says `:no_room` when an item is still in a hand after a step. A
   hunting script can rest, drop the item, or stop the pass.
+- **When the bags have been emptied.** A bag that refused an item is passed over from
+  then on, for as long as the pass is kept, as eloot does with Track Full Containers
+  on. `;eloot sell` clears eloot's own record, not the pass's: call `pass.forget_full`
+  after selling. With Track Full Containers off (`track_full_sacks`), a pass from
+  `EO::Loot.build` tries every bag again each time it starts.
 - **A hand that cannot be used.** eloot ends the script. The Handler's `drag` answers
   `:crippled` (neither hand is usable) or `:overloaded` (the item cannot be picked up).
 - **A skinning tool put away.** eloot notes it for its room recovery
