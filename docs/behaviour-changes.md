@@ -18,14 +18,14 @@ run in the game.**
 | ewaggle | PR #2580 (3.0.0) | 3.0.0 | #47, #55, #72 |
 | eherbs | PR #2587 (3.0.0) | 3.0.1 | #49, #59, #68, #72 |
 | ecleanse | PR #2588 (3.0.0) | 3.0.1 | #48, #58, #72 |
-| echild | main (1.20.4) | 1.23.2 | #45, #56 |
+| echild | main (1.20.4) | 1.23.3 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.0 | #46, #56 |
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.64.0. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.64.1. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -457,7 +457,7 @@ Every route of upstream's table is present with the same commands.
 | 3 | 706's creature exclusions removed | rule | #56 |
 | 4 | Start-up disabler probe: no `justice status`, no town or target filter at the start | rule | #56 |
 | 5 | JUSTICE STATUS is waited for five seconds, and no answer counts as justice (upstream waited without end) | rule | #32 |
-| 6 | A custom disabler is the one chosen even when the character knows no disabler of the table, but the walk still starts with disablers off then ("No disablers known"), as upstream: it is cast only when a table disabler is known too | rule | #32 |
+| 6 | A custom disabler is used though the character knows no disabler of the table, within the mana reserve (upstream gave up first, saying no disablers were known) | fix | #32 |
 | 7 | Task failed: walks back with `EO.go2`, after the current step finishes | rule | #56 |
 | 8 | Standing up outside the Maaghara Labyrinth gives up after 5 tries | rule | #29 |
 | 9 | `stop 1011` on exit moved to an `ensure` (may not complete on kill) | unclear | #56 |

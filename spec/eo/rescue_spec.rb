@@ -59,6 +59,22 @@ RSpec.describe EO::Guild::Disablers do
     expect(described_class.best(policy, targets: [npc.new(id: 1, name: 'a kobold', status: '')], wounds: false)).to eq(1234)
   end
 
+  it 'counts the forced spell as a disabler to start with, though no spell of the table is known' do
+    know(1234, cost: 4)
+    expect(described_class.any?(described_class::Policy.new(forced: 1234))).to be(true)
+    expect(described_class.any?(described_class::Policy.new)).to be(false)
+  end
+
+  it 'keeps the mana reserve for the forced spell too' do
+    know(617, cost: 17)
+    kobold = [npc.new(id: 1, name: 'a kobold', status: '')]
+    spare = described_class::Policy.new(forced: 617, min_mana: 83)
+    short = described_class::Policy.new(forced: 617, min_mana: 84)
+    expect(described_class.best(spare, targets: kobold, wounds: false)).to eq(617)
+    expect(described_class.best(short, targets: kobold, wounds: false)).to be_nil
+    expect(described_class.any?(short)).to be(false)
+  end
+
   context 'when JUSTICE STATUS is asked' do
     let(:hooks) { {} }
 
