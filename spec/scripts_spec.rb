@@ -90,6 +90,15 @@ RSpec.describe 'the scripts' do
       expect(text[/^\s*version:\s*([\d.]+)/, 1]).to eq(EO::VERSION)
     end
 
+    it 'is shown in the README as the scripts load it: the three lines, at the library version' do
+      snippet = File.read(File.join(root, '..', 'README.md'))[/```ruby\n(.*?)```/m, 1]
+      expect(snippet.lines.map(&:strip)).to eq(
+        ["Script.loadlib('libeo')",
+         "Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('#{EO::VERSION}')",
+         "EO.require('#{EO::VERSION}')"]
+      )
+    end
+
     it 'shows the library version in its loading example' do
       expect(text.scan(/Gem::Version\.new\('([\d.]+)'\)|EO\.require\('([\d.]+)'\)/).flatten.compact.uniq).to eq([EO::VERSION])
     end
