@@ -22,7 +22,6 @@ module EO
         READ_TIMEOUT = 1
 
         attr_reader :host, :port
-        attr_reader :auth_token
 
         # @param host [String]
         # @param port [Integer]
@@ -130,6 +129,14 @@ module EO
         # @return [Boolean]
         def running?
           @thread&.alive? || false
+        end
+
+        # The token is left out: what an object prints as ends up in logs
+        # and in error messages.
+        #
+        # @return [String]
+        def inspect
+          "#<#{self.class.name} #{@host}:#{@port}>"
         end
 
         private

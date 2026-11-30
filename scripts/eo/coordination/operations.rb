@@ -360,6 +360,14 @@ module EO
           @mutex.synchronize { @closed }
         end
 
+        # The control token is left out: what an object prints as ends up in
+        # logs and in error messages.
+        #
+        # @return [String]
+        def inspect
+          "#<#{self.class.name} #{@identity[:character]} to #{@peer[:character]}>"
+        end
+
         # Owner-thread endpoint teardown. Callers must settle/clean exact local
         # work before treating closure as a successful handoff.
         # @return [nil]

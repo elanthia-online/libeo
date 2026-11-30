@@ -43,6 +43,14 @@ module EO
           @socket_factory = socket_factory || (@bounded ? method(:connect_bounded) : ->(connect_host, connect_port) { TCPSocket.new(connect_host, connect_port) })
         end
 
+        # The token is left out: what an object prints as ends up in logs
+        # and in error messages.
+        #
+        # @return [String]
+        def inspect
+          "#<#{self.class.name} #{@host}:#{@port}>"
+        end
+
         # Sends a raw command payload to the active sessions service.
         #
         # @param command [String] protocol command name

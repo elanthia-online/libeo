@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.7')
-    EO.require('0.64.7')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.8')
+    EO.require('0.64.8')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,13 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.64.7
+       version: 0.64.8
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.64.8 (2026-11-30)
+    - bugfix: an EO::Coordination endpoint or client no longer shows its token when it is printed (inspect,
+      and so a log line or an error message that names it); Transport::Server#auth_token is gone
   v0.64.7 (2026-11-30)
     - bugfix: a second ;libeo in a session, as a script runs after an update, reads every file of the library
       again. Four of EO::Coordination's files were only read the first time, so an update left its transport

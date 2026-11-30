@@ -156,6 +156,14 @@ module EO
         @mutex.synchronize { @identity }
       end
 
+      # The read token is left out: what an object prints as ends up in logs
+      # and in error messages.
+      #
+      # @return [String]
+      def inspect
+        "#<#{self.class.name} #{@identity[:game]} #{@identity[:character]} run=#{@identity[:run_id]}>"
+      end
+
       # @return [Boolean] whether the explicitly enabled loopback listener started
       def start
         @mutex.synchronize do
