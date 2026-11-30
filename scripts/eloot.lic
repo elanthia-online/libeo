@@ -14,11 +14,19 @@
               wiki: https://gswiki.play.net/Lich:Script_Eloot
               game: Gemstone
               tags: loot
-          required: Lich >= 5.22.0
-           version: 2.18.11
+          required: Lich >= 5.26.0
+           version: 3.0.0
 
   Improvements:
   Major_change.feature_addition.bugfix
+  v3.0.0 (2026-11-30)
+    - carries the changes of the WebUI setup pull request (elanthia-online/scripts#2578)
+    - needs Lich 5.26.0 or later
+    - ;eloot setup now says why there is no window (Lich older than 5.26.0, or --no-gui)
+      and that the command line still works
+    - Keep Scrolls: an entry whose number is not a spell (e.g. 9999) now says it is not a
+      known spell number
+    - fix: an edit in a setup field is saved even if a checkbox then greys that field out
   v2.18.11 (2026-11-29)
     - with Use Group Disks on, the locksmith pool also takes the boxes on group members' disks
       in the room; it only took those in your bags and your own disk
@@ -1142,10 +1150,13 @@ module ELoot # UI Setup
       return true unless key == :sell_keep_scrolls
 
       spell_no = text[/^\d+/]
-      return true unless spell_no.nil? || Spell[spell_no].nil?
-
-      @status = "\"#{text}\" does not start with a spell number."
-      false
+      @status =
+        if spell_no.nil?
+          "\"#{text}\" does not start with a spell number."
+        elsif Spell[spell_no].nil?
+          "#{spell_no} is not a known spell number."
+        end
+      @status.nil?
     end
 
     def list_headers?(key) = key == :sell_keep_scrolls
@@ -1219,6 +1230,15 @@ module ELoot # UI Setup
     # ------------------------------------------------------------- render --
 
     attr_reader :refs
+
+    # A disabled control submits the last value the window reported, so every
+    # control reports its edits: an edit made before a checkbox above greys it
+    # out is still saved. List tables and their entry/Add/Delete controls are
+    # handled by the form.
+    def control(ui, key, **props)
+      props[:on] ||= { change: ->(_ev) {} } unless key.to_s.match?(/\A(?:#{LISTS.join('|')})(?:_entry|_add|_delete)?\z/)
+      super
+    end
 
     def layout(ui, field, save)
       setup = self
@@ -1546,7 +1566,14 @@ module ELoot # Profile loading/saving and settings
   end
 
   def self.settings_cli_notice
-    ELoot.msg(text: " The setup window is not available. Please use CLI to change options")
+    if !(defined?(Lich::WebUI) && Lich::WebUI.const_defined?(:ListSettingsForm, false))
+      ELoot.msg(text: " Setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich.")
+    elsif !(Lich::WebUI.respond_to?(:presentation_enabled?) && Lich::WebUI.presentation_enabled?)
+      ELoot.msg(text: " There is no setup window while Lich runs with --no-gui.")
+    else
+      ELoot.msg(text: " The setup window is not available.")
+    end
+    ELoot.msg(text: " The command line still works: #{$lich_char}#{Script.current.name} help")
     ELoot.msg(text: " Format is #{$lich_char}#{Script.current.name} settings <setting_to_change> <new_value>")
     ELoot.msg(text: " To list settings #{$lich_char}#{Script.current.name} options")
     ELoot.msg(text: " For list/array setting syntax #{$lich_char}#{Script.current.name} settings help")
