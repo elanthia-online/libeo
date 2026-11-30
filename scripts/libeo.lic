@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.4')
-    EO.require('0.65.4')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.5')
+    EO.require('0.65.5')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.4
+       version: 0.65.5
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.5 (2026-11-30)
+    - bugfix: EO::Casting, short of mana with Sign of Wracking as the source: under Council Punishment it
+      waits for mana or for the punishment to end. With spirit for the sign it went round without pause,
+      printing "waiting for mana or spirit..." each time, since the sign it waited to afford it would not use
+    - the wait for mana because someone is watching says what it is waiting for; it said nothing
   v0.65.4 (2026-11-30)
     - bugfix: EO::Brooch takes "Trying to whisper to a quintuple orb brooch?  Are you feeling well?", the
       answer in a place where the brooch is not whispered to, as the whisper's answer; it waited three

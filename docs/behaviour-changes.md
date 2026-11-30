@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.4. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.5. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -331,6 +331,8 @@ the rows below are what differs in target handling and the cast passes.
 | 15 | Debug line dropped from SPELL ACTIVE parsing | message | #55 |
 | 16 | A character the game does not answer SPELL ACTIVE for in time is skipped with a message (upstream cast every spell at them, as if they had none) | fix | #64 |
 | 17 | The check at start is Lich's `Script.require_lich_version!("5.22.0")`, where upstream 3.0.0 checks 5.9.0 itself: the casting code libeo gives it needs 5.22.0 | rule | #72 |
+| 18 | Wracking with someone watching (row 5): the wait for mana says so, "waiting for mana: someone here would see Sign of Wracking..."; it waited without a word | message | |
+| 19 | Wracking under Council Punishment with spirit for the sign: waits for mana or the punishment's end, with a message. Upstream, and the library until 0.65.5, went round without pause, printing "waiting for mana or spirit..." each time | fix | |
 
 ## eherbs
 

@@ -105,6 +105,68 @@ RSpec.describe EO::Casting do
       expect(walked.last).to eq([:back, 0])
     end
 
+    # Stands in for Lich's wait_until: notes what the condition said when the
+    # wait began, lets +arrive+ happen, and gives up if that did not end it.
+    def waits(&arrive)
+      began = []
+      described_class.define_singleton_method(:wait_until) do |&condition|
+        began << (condition.call ? true : false)
+        arrive.call
+        raise 'the wait would never end' unless condition.call
+      end
+      began
+    end
+
+    it 'says what it is waiting for when it waits because someone is watching' do
+      said = []
+      stub_const('Lich::Messaging', Module.new { define_singleton_method(:msg) { |_kind, text| said << text } })
+      stub_const('Char', Class.new { define_singleton_method(:mana) { 100 } })
+      began = waits { wanted.affordable = true }
+      expect(described_class.ready(wanted, 1, described_class::Resources.new(source: :wracking))).to eq(:ready)
+      expect(began).to eq([false])
+      expect(said).to eq(['waiting for mana: someone here would see Sign of Wracking...'])
+      expect(sign.casts).to eq(0)
+    ensure
+      described_class.singleton_class.remove_method(:wait_until)
+    end
+
+    it 'waits for mana under Council Punishment, and does not go round on spirit it cannot use' do
+      said = []
+      stub_const('Lich::Messaging', Module.new { define_singleton_method(:msg) { |_kind, text| said << text } })
+      stub_const('Char', Class.new { define_singleton_method(:mana) { 100 } })
+      the_sign = sign
+      punished = Struct.new(:active?).new(true)
+      stub_const('Spell', Class.new { define_singleton_method(:[]) { |num| num == 9012 ? punished : the_sign } })
+      described_class.define_singleton_method(:checkprep) { 'None' }
+      began = waits { wanted.affordable = true }
+      expect(described_class.ready(wanted, 1, described_class::Resources.new(source: :wracking))).to eq(:ready)
+      expect(began).to eq([false])
+      expect(said).to eq(['waiting for mana: no Sign of Wracking under Council Punishment...'])
+      expect(sign.casts).to eq(0)
+    ensure
+      %i[wait_until checkprep].each { |m| described_class.singleton_class.remove_method(m) if described_class.singleton_class.method_defined?(m, false) }
+    end
+
+    it 'goes on when the punishment ends before the mana comes' do
+      stub_const('Lich::Messaging', Module.new { define_singleton_method(:msg) { |*| nil } })
+      stub_const('Char', Class.new { define_singleton_method(:mana) { 100 } })
+      the_sign = sign
+      punished = Struct.new(:active?).new(true)
+      stub_const('Spell', Class.new { define_singleton_method(:[]) { |num| num == 9012 ? punished : the_sign } })
+      described_class.define_singleton_method(:checkprep) { 'None' }
+      described_class.define_singleton_method(:checkpcs) { nil }
+      allow(sign).to receive(:cast).and_wrap_original do |original|
+        wanted.affordable = true
+        original.call
+      end
+      began = waits { punished[:active?] = false }
+      expect(described_class.ready(wanted, 1, described_class::Resources.new(source: :wracking))).to eq(:ready)
+      expect(began).to eq([false])
+      expect(sign.casts).to eq(1)
+    ensure
+      %i[wait_until checkprep].each { |m| described_class.singleton_class.remove_method(m) if described_class.singleton_class.method_defined?(m, false) }
+    end
+
     it 'wracks in the room the walk found, and comes back' do
       allow(described_class).to receive(:safe_to_wrack?) { walked.size >= 3 }
       stub_const('Char', Class.new { define_singleton_method(:mana) { 100 } })
