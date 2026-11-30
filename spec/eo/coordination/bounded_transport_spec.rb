@@ -167,6 +167,46 @@ RSpec.describe 'Bounded coordination-library transport' do
     expect(handler).not_to have_received(:call)
   end
 
+  it 'refuses a proof that is part of the right one, made for the other direction, or carries no real nonce' do
+    handler = spy('request handler')
+    allow(handler).to receive(:call).and_return(ok: true, payload: {})
+    start_server(request_handler: handler, max_clients: 8)
+    body = JSON.dump(command: 'snapshot', payload: {})
+    send_with = lambda do |nonce = ('c' * 32), &auth|
+      socket = connect
+      challenge = JSON.parse(socket.gets)['challenge']
+      socket.write(JSON.dump(nonce: nonce, auth: auth.call(challenge, nonce), body: body) + "\n")
+      JSON.parse(socket.read)
+    end
+    refused = { 'ok' => false, 'error' => 'unauthorized' }
+
+    right = ->(challenge, nonce) { handshake.mac('secret', 'request', challenge, nonce, body) }
+    expect(send_with.call { |c, n| right.call(c, n)[0, 8] }).to eq(refused)
+    expect(send_with.call { |c, n| right.call(c, n)[0, 63] }).to eq(refused)
+    expect(send_with.call { |c, n| "#{right.call(c, n)}0" }).to eq(refused)
+    expect(send_with.call { |c, n| handshake.mac('secret', 'response', c, n, body) }).to eq(refused)
+    expect(send_with.call('not-a-nonce', &right)).to eq(refused)
+    expect(send_with.call('C' * 31, &right)).to eq(refused)
+    expect(handler).not_to have_received(:call)
+
+    expect(send_with.call(&right)).to include('body')
+    expect(handler).to have_received(:call).once
+  end
+
+  it 'takes no answer that is its own request handed back' do
+    @listener = TCPServer.new('127.0.0.1', 0)
+    @worker = Thread.new do
+      socket = @listener.accept
+      socket.write(JSON.dump(challenge: 'a' * 32) + "\n")
+      sent = JSON.parse(socket.gets)
+      socket.write(JSON.dump(auth: sent['auth'], body: sent['body']) + "\n")
+    ensure
+      socket&.close
+    end
+    client = client_class.new(host: '127.0.0.1', port: @listener.addr[1], auth_token: 'secret', timeout: 0.5, max_frame_bytes: 1024)
+    expect(client.request('snapshot', ok: true)).to eq(ok: false, error: 'unverified response')
+  end
+
   it 'refuses a request frame sent again on another connection' do
     handler = spy('request handler')
     allow(handler).to receive(:call).and_return(ok: true, payload: {})

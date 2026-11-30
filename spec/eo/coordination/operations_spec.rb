@@ -128,6 +128,48 @@ RSpec.describe EO::Coordination::Operations do
     expect(transport.request('ticket', base.merge(operation: 'probe', arguments: { value: 1 }))[:payload][:state]).to eq('expired')
   end
 
+  describe 'a request straight to the endpoint' do
+    let(:base) { { protocol_version: 1, identity: identity, peer: peer, request_id: 'direct-one' } }
+
+    def ask(command, payload)
+      grant.send(:route, command: command, auth: 'control-token-0123456789abcdef0123456789abcdef', payload: payload)
+    end
+
+    it 'is queued only with the ticket it was given, whole' do
+      ticket = ask('ticket', base.merge(operation: 'hold', arguments: {}))[:payload][:ticket]
+      expect(ticket).to match(/\A\h{32}\z/)
+
+      ['f' * 32, ticket[0, 16], "#{ticket}0", '', nil, 7].each do |wrong|
+        expect(ask('submit', base.merge(ticket: wrong))).to eq(ok: false, error: 'invalid_ticket')
+      end
+      expect(ask('result', base)[:payload]).to include(state: 'reserved')
+      expect(grant.next_request(owner_tick: 1)).to be_nil
+
+      expect(ask('submit', base.merge(ticket: ticket))[:payload]).to include(state: 'pending')
+      expect(grant.next_request(owner_tick: 2)).to include(request_id: 'direct-one')
+    end
+
+    it 'is refused for another ticket holder: a ticket is good for its own request only' do
+      ticket = ask('ticket', base.merge(operation: 'hold', arguments: {}))[:payload][:ticket]
+      ask('ticket', base.merge(request_id: 'direct-two', operation: 'hold', arguments: {}))
+      expect(ask('submit', base.merge(request_id: 'direct-two', ticket: ticket))).to eq(ok: false, error: 'invalid_ticket')
+      expect(ask('submit', base.merge(request_id: 'never-reserved', ticket: ticket))).to eq(ok: false, error: 'invalid_ticket')
+    end
+
+    it 'is refused, whatever the command, when it names another peer or another session' do
+      other_peer = peer.merge(character: 'Someone')
+      other_session = identity.merge(incarnation: 'session-old')
+      ticket = ask('ticket', base.merge(operation: 'hold', arguments: {}))[:payload][:ticket]
+      [{ peer: other_peer }, { identity: other_session }, { identity: peer, peer: identity }].each do |wrong|
+        expect(ask('ticket', base.merge(wrong).merge(request_id: 'direct-other', operation: 'hold', arguments: {}))).to eq(ok: false, error: 'identity_mismatch')
+        expect(ask('submit', base.merge(wrong).merge(ticket: ticket))).to eq(ok: false, error: 'identity_mismatch')
+        expect(ask('result', base.merge(wrong))).to eq(ok: false, error: 'identity_mismatch')
+      end
+      expect(ask('result', base)[:payload]).to include(state: 'reserved')
+      expect(ask('result', base.merge(request_id: 'direct-other'))).to eq(ok: false, error: 'unknown_request')
+    end
+  end
+
   it 'rejects unsupported operations, incomplete arguments and malformed values before queueing' do
     expect(client.submit(request_id: 'unknown', operation: 'travel', arguments: {})).to eq(
       ok: false, error: 'unsupported_operation'
