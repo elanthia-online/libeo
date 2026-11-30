@@ -10,22 +10,34 @@ module EO
     # highlighting a row the form no longer has selected (and Delete would do
     # nothing). Clearing that viewer's selection keeps the two in step.
     #
-    # @return [Class] a Lich::WebUI::ListSettingsForm subclass, one per loaded WebUI
+    # @return [Class] a Lich::WebUI::ListSettingsForm subclass, one per loaded
+    #   WebUI; the form as Lich ships it when the methods it wraps are not there
     def self.list_form
       base = Lich::WebUI::ListSettingsForm
+      return base unless %i[render_field change_list].all? { |name| base.private_method_defined?(name) || base.method_defined?(name) }
+
       (@list_forms ||= {})[base] ||= Class.new(base) do
         private
 
         def render_field(tree, field, refs, **overrides)
           ref = super
-          (@tables ||= {})[field[:key]] = ref if field && @lists.key?(field[:key])
+          lists = instance_variable_defined?(:@lists) ? @lists : nil
+          (@tables ||= {})[field[:key]] = ref if field.is_a?(Hash) && lists.respond_to?(:key?) && lists.key?(field[:key]) && ref.respond_to?(:cid)
           ref
         end
 
         def change_list(key, action, event)
-          super
+          result = super
           table = @tables&.[](key)
-          @page.set(table.cid, :selected, [], viewer: event.viewer_id) if table
+          page = instance_variable_defined?(:@page) ? @page : nil
+          if table && page.respond_to?(:set) && event.respond_to?(:viewer_id)
+            begin
+              page.set(table.cid, :selected, [], viewer: event.viewer_id)
+            rescue Lich::WebUI::Error
+              # the window closed between the click and this handler; the list change already happened
+            end
+          end
+          result
         end
       end
     end
@@ -121,7 +133,8 @@ module EO
           apply(result)
           notify(' Setup saved.')
         else
-          notify(' Setup closed without saving.')
+          # Lich cancels the form the same way when the window cannot open at all
+          notify(' Setup closed without saving. If no window opened, check the Lich log.')
         end
       end
 

@@ -9,11 +9,20 @@
   contributors: Deysh, Nisugi, Tysong, Rinualdo
           game: Gemstone
           tags: bounty, adventure's guild, advguild, bounties
-      required: Lich >= 5.22.0
-       version: 1.16.3
+      required: Lich >= 5.26.0
+       version: 2.0.0
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v2.0.0 (2026-11-30)
+    - carries the changes of the WebUI setup pull request (elanthia-online/scripts#2579)
+    - needs Lich 5.26.0 or later; the setup window is a Lich WebUI page
+    - ;ebounty setup now says why there is no window (Lich older than 5.26.0, or --no-gui) and
+      that the command line still works
+    - fix: turning off "Run one bounty and quit" now also clears "Get new bounty before
+      quitting" when saved
+    - fix: setup no longer errors when the window is closed right after adding or deleting a list
+      entry; closing without saving says to check the Lich log if no window opened. Needs libeo 0.62.4
   v1.16.3 (2026-11-23)
     - fix: foraging no longer loops forever on an herb that can't be found in the room's climate
     - fix: golden mushroom forage bounties now count the golden hook mushrooms you have foraged
@@ -242,8 +251,8 @@
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
 Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.1')
-EO.require('0.62.1')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.4')
+EO.require('0.62.4')
 Script.require_lich_version!
 
 require 'yaml'
@@ -282,7 +291,14 @@ module EBounty
   end
 
   def self.settings_cli_notice
-    EBounty.msg("info", " The setup window is not available. Please use CLI to change options")
+    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+      EBounty.msg("info", " Setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich.")
+    elsif !(defined?(Lich::WebUI) && Lich::WebUI.respond_to?(:presentation_enabled?) && Lich::WebUI.presentation_enabled?)
+      EBounty.msg("info", " There is no setup window while Lich runs with --no-gui.")
+    else
+      EBounty.msg("info", " The setup window is not available.")
+    end
+    EBounty.msg("info", " The command line still works: #{$lich_char}#{Script.current.name} help")
     EBounty.msg("info", " Format is #{$lich_char}#{Script.current.name} settings <setting_to_change> <new_value>")
     EBounty.msg("info", " For list/array setting syntax #{$lich_char}#{Script.current.name} settings help")
   end
@@ -1161,8 +1177,10 @@ module EBounty
             setup.render_check(ui, :skip_healing, 'Skip healing')
             setup.render_check(ui, :once_and_done, 'Run one bounty and quit',
                                on: { change: ->(ev) { setup.once_and_done_changed(ev.payload[:value] ? true : false, ev.viewer_id) } })
+            # Bound so the window tracks this box; otherwise clearing it when Run one bounty is turned off is a no-op.
             setup.render_check(ui, :new_bounty_on_exit, 'Get new bounty before quitting (?)', off: !setup.live[:once_and_done],
-                                                                                              tip: 'When Run one bounty and quit is enabled, grab the next task before leaving.')
+                                                                                              tip: 'When Run one bounty and quit is enabled, grab the next task before leaving.',
+                                                                                              on: { change: ->(_ev) {} })
             setup.render_check(ui, :remove_heirloom, 'Remove if heirloom is missing', tip: 'Remove bounty if heirloom item is missing')
           end
           ui.stack(slot: '2', key: 'general-misc-right', gap: 4) do

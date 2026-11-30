@@ -7,21 +7,29 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.2')
-    EO.require('0.62.2')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.4')
+    EO.require('0.62.4')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
-  concern; each file opens with what it holds, and README.md has the list.
+  concern; each file opens with what it holds, and the API docs list them all.
 
         author: elanthia-online
   contributors: Nisugi
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.62.2
+       version: 0.62.4
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.62.4 (2026-11-30)
+    - bugfix: the ListSettingsForm setup window (eloot, ebounty) ignores a window that closed before a list's
+      selection was cleared, and uses the form as Lich ships it when the methods it wraps are not there
+    - "Setup closed without saving" adds "If no window opened, check the Lich log", since Lich cancels the
+      form the same way when the window cannot open
+  v0.62.3 (2026-11-30)
+    - bugfix: EO::Locksmith::Pool.give answers :short when the attendant says "You don't have enough silver on
+      you!"; it kept the :deposited of the first answer's total, so eloot counted a refused box and its silver
   v0.62.2 (2026-11-28)
     - change: the files sorted into folders: inventory/ (containers, hands, items, boxes, stow, carry, hoard),
       town/ (town, selling, appraisal, locksmith, locker) and travel/ (travel, wander, chain). The modules are
