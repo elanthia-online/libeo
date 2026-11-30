@@ -101,7 +101,9 @@ Lich's READY list is trusted.
 
 - **A full pack.** eloot pauses and tells the player. The Handler never does: its
   `single_drag` answers `:full` (nothing has room) or `:no_default` (no default bag is
-  set), and the pass says `:no_room` when an item is still in a hand after a step. A
+  set), and the pass says `:no_room`, with the item in `last`, when an item is still in
+  a hand after a step or was refused where it lay (too heavy for every bag, every bag
+  known full, or no default bag). A
   hunting script can rest, drop the item, or stop the pass.
 - **When the bags have been emptied.** A bag that refused an item is passed over from
   then on, for as long as the pass is kept, as eloot does with Track Full Containers
@@ -124,5 +126,5 @@ Lich's READY list is trusted.
   (which takes everything at once) is one step.
 - A group member's floating disk is not counted here (its capacity is not known): a box goes in it
   until the game refuses it.
-- `:no_room` is seen from the hands. A pass that keeps going after one will try to
-  free a hand again, and be told `:full` again.
+- A pass that keeps going after `:no_room` with the item in a hand will try to free
+  that hand again, and be told `:full` again.

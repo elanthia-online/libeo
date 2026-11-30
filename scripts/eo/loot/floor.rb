@@ -370,7 +370,9 @@ module EO
       # @param thing [GameObj]
       # @return [Boolean, Symbol] true when the item is dealt with (taken, or a
       #   bag that decayed) and no longer left for loot_regular, false when it
-      #   is left, :recovered when a recovery looted the whole box
+      #   is left, :recovered when a recovery looted the whole box, :no_room
+      #   when the hands answered that nothing would take it (it is where it
+      #   was, and not tried again as ordinary loot)
       def special(thing, box: nil, location: nil, data: nil, sell_recovered: false)
         result = bag_loot(thing) if thing.type =~ /clothing/
 
@@ -388,8 +390,8 @@ module EO
           @hands.free_hand
           if box
             outcome = :recovered if stow_box_item(thing, box, location, data, sell_recovered) == :recovered
-          else
-            @hands.single_drag(thing)
+          elsif refused?(@hands.single_drag(thing))
+            outcome = :no_room
           end
         end
         outcome
@@ -400,7 +402,8 @@ module EO
       # wanted item by LOOT or by hand. The last action says what was left.
       #
       # @param objs [Array<GameObj>]
-      # @return [Array<Proc>] actions to call in order
+      # @return [Array<Proc>] actions to call in order; one answers
+      #   [:no_room, item] when the hands said nothing would take the item
       def room_regular_steps(objs)
         valid = valid_objs(objs.clone)
         invalid = invalid_objs(objs.clone)
@@ -418,7 +421,8 @@ module EO
           valid.each_with_index do |obj, index|
             steps << lambda do
               @hands.free_hand if index.zero?
-              obj.type =~ LOOT_CMD_ITEMS ? @hands.single_loot(obj) : @hands.single_drag(obj)
+              answer = obj.type =~ LOOT_CMD_ITEMS ? @hands.single_loot(obj) : @hands.single_drag(obj)
+              [:no_room, obj] if refused?(answer)
             end
           end
         elsif invalid.empty? && !valid.empty?
@@ -427,16 +431,24 @@ module EO
             @hands.free_hand
             say('debug', 'invalid.empty? && !valid.empty?')
             loot_all(valid)
+            nil
           end
         end
 
-        report = -> { report_left(invalid) }
+        report = lambda do
+          report_left(invalid)
+          nil
+        end
         last = steps.pop
-        steps << (last ? -> { last.call; report.call } : report)
+        steps << (last ? -> { last.call.tap { report.call } } : report)
         steps
       end
 
       private
+
+      # Whether the hands answered that an item was not put away: nothing
+      # has the room, or no default bag is set.
+      def refused?(answer) = %i[full no_default].include?(answer)
 
       # Say what a pass left behind.
       def report_left(invalid)

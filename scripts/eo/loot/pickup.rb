@@ -145,10 +145,7 @@ module EO
         bag ||= StowList.stow_list[:default]
         bag = nil if stow.full?(bag)
 
-        unless bag
-          @hands.single_drag(item)
-          return
-        end
+        return @hands.single_drag(item) unless bag
 
         lines = @command.call("loot ##{item.id}", @context.put_regex)
 

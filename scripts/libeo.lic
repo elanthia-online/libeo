@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.63.0')
-    EO.require('0.63.0')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.63.1')
+    EO.require('0.63.1')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,16 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.63.0
+       version: 0.63.1
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.63.1 (2026-11-30)
+    - bugfix: EO::Loot::Pass#step answers :no_room, with the item in #last, when the hands say nothing will
+      take an item that was never picked up: too heavy for every bag by the inventory feed, every bag on its
+      way known full, or no default bag set. It answered :special or :looted and then :done, with the item on
+      the floor; only an item left in a hand was reported. EO::Loot::Floor#special answers :no_room then, and
+      a step of #room_regular_steps [:no_room, item]; EO::Loot::Pickup#loot answers what its drag did
   v0.63.0 (2026-11-30)
     - feature: EO::Loot::Pass#forget_full, for the script that drives a pass to call once the bags have been
       emptied: a bag that refused an item was passed over for as long as the pass was kept, and nothing ever

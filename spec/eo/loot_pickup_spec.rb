@@ -431,10 +431,10 @@ RSpec.describe EO::Loot::Pickup do
       expect(pickup.loot(skin)).to be(true)
     end
 
-    it 'drags it itself when its bag and the default are full' do
+    it 'drags it itself when its bag and the default are full, and answers what the drag did' do
       stow.full['gem pouch'] = ['x']
       stow.full['leather sack'] = ['x']
-      expect(pickup.loot(thing_in_hand)).to be_nil
+      expect(pickup.loot(thing_in_hand)).to eq(:dragged)
       expect(dragged).to eq(['blue ruby'])
       expect(commands).to be_empty
     end
