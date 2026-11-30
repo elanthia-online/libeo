@@ -13,7 +13,7 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.0 | #52, #54, #65, #68, #72 |
+| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.1 | #52, #54, #65, #68, #72 |
 | ebounty | PR #2579 (2.0.0) | 2.0.0 | #51, #56, #72 |
 | ewaggle | PR #2580 (3.0.0) | 3.0.0 | #47, #55, #72 |
 | eherbs | PR #2587 (3.0.0) | 3.0.0 | #49, #59, #68, #72 |
@@ -23,7 +23,7 @@ run in the game.**
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
-since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.62.6. Its own PRs
+since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.62.7. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -224,7 +224,7 @@ These recur; the script tables do not repeat the detail.
 | 68 | A put the game did not refuse counts as stored once the item has left the hand or the floor it was on, whatever the container's message, even when the bag's contents are not seen again, as with a disk | fix | #65 |
 | 69 | When libeo loads, for a character with eloot settings, it sends `flag righthand off`, `flag lefthand off` and `inventory full weapons`, reads Lich's READY and STOW lists when Lich has not, and sets eloot's entries in them (skinning weapons and sheaths, a hidden sheath by `pull my sheath`; overflow and appraisal bags). Any e-script that loads libeo causes it; upstream did this at the start of each eloot run only, which eloot still does | rule | #65 |
 | 70 | Room for an item is made before it is picked up when no bag on its route has the room; a box was moved aside (row 34) only once the item was in hand | fix | #65 |
-| 71 | With use_disk on, a box moved aside to make room goes into the disk first, the heaviest of the bag; a disk that has refused a box gives up its lightest box to the box bag or an overflow bag first. Upstream never moved a box into the disk | rule | #65 |
+| 71 | With use_disk on, a box moved aside to make room goes into the disk first, the heaviest of the bag; a disk that has refused a box gives up its lightest box to the box bag or an overflow bag first. A box the disk or the bag will not take goes back where it came from, and that disk or bag is not tried again in the pass. Upstream never moved a box into the disk | rule | #65 |
 | 72 | A box on the floor heavier than the lightest box on a disk takes its place, that one going to the box bag or an overflow bag with room, whether or not the disk is full; a box that is not heavier is tried as one more on the disk, as upstream, and goes to a bag when the disk refuses it. Upstream never moved a box off a disk. Which disk is tried, and when a disk counts as full (the game refused a box), are upstream's | rule | #65 |
 | 73 | The swap of row 72 is made only for a box still on the floor: one already in hand is tried on the disk and then the bags, as upstream | rule | #65 |
 | 74 | With use_disk and use_disk_group on, the locksmith pool gathers boxes from group members' disks in the room as well as your bags and your own disk; upstream gathered only from your bags and disk, so boxes looting put on a group disk were left there | fix | #68 |

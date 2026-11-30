@@ -15,10 +15,14 @@
               game: Gemstone
               tags: loot
           required: Lich >= 5.26.0
-           version: 3.0.0
+           version: 3.0.1
 
   Improvements:
   Major_change.feature_addition.bugfix
+  v3.0.1 (2026-11-30)
+    - fix: a box moved aside to make room that the disk or the other bag would not take is put back in
+      its bag; it stayed in your hand, and with the other hand full eloot paused with "Failed to store".
+      Needs libeo 0.62.7
   v3.0.0 (2026-11-30)
     - carries the changes of the WebUI setup pull request (elanthia-online/scripts#2578)
     - needs Lich 5.26.0 or later
@@ -428,8 +432,8 @@ before_dying { ELoot.release_room_lease(eloot_load_token) }
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
 Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.4')
-EO.require('0.62.4')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.7')
+EO.require('0.62.7')
 Script.require_lich_version!
 
 require 'yaml'

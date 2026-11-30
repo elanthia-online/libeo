@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.6')
-    EO.require('0.62.6')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.7')
+    EO.require('0.62.7')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.62.6
+       version: 0.62.7
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.62.7 (2026-11-30)
+    - bugfix: a box EO::Stow moves aside (#make_room, #disk_slot) that the disk or bag it was going to refuses
+      goes back where it came from; it was left in the hand, in no bag, and the move was tried again for the
+      next item. EO::Stow#refused? says a container refused one this pass, and it is not tried again;
+      EO::Loot::Pickup counts a disk that refused full
   v0.62.6 (2026-11-30)
     - bugfix: EO::Cleanse::Afflictions.cure stops casting when the character is stunned, and .curable? answers
       false then; the game refuses a cast from a stunned character and takes no mana, so 114 or 113 was cast
