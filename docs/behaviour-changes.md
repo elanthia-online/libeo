@@ -16,7 +16,7 @@ run in the game.**
 | eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.4 | #52, #54, #65, #68, #72 |
 | ebounty | PR #2579 (2.0.0) | 2.0.3 | #51, #56, #72 |
 | ewaggle | PR #2580 (3.0.0) | 3.0.3 | #47, #55, #72 |
-| eherbs | PR #2587 (3.0.0) | 3.0.3 | #49, #59, #68, #72 |
+| eherbs | PR #2587 (3.0.0) | 3.0.4 | #49, #59, #68, #72 |
 | ecleanse | PR #2588 (3.0.0) | 3.0.3 | #48, #58, #72 |
 | echild | main (1.20.4) | 1.23.5 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.1 | #46, #56 |
@@ -349,7 +349,7 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 2 | `UserVars.herbsack` is no longer read once the profile has a value; it is still written | rule | #59 |
 | 3 | A setup save no longer wipes cached prices | fix | #59 |
 | 4 | The friendly message for an old Lich is removed | removed | #59 |
-| 5 | Debug output removed: `debug_msg` is defined and never called | removed | #59 |
+| 5 | Debug output removed. `;eherbs debug` says there are no debug lines and saves nothing, and the help no longer lists it | removed | #59 |
 | 6 | `;eherbs test` removed | removed | #59 |
 | 7 | Empty herbsack setting: an error and exit (upstream picked the first inventory item) | fix | #59 |
 | 8 | Herbsack lookup case-insensitive and escaped | rule | #59 |

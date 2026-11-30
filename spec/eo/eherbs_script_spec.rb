@@ -255,6 +255,15 @@ RSpec.describe 'eherbs script' do
       end
     end
 
+    # eherbs has had no debug lines since its work moved to the library.
+    it 'has the debug branch say so and save nothing, and the help not offer it' do
+      chain = self.class.find(self.class.source) { |n| n.is_a?(Prism::IfNode) && n.predicate.slice.end_with?('=~ /debug/') }
+      expect(chain.statements.slice).to include('no debug lines').and include('exit')
+      expect(chain.statements.slice).not_to include('save_setting')
+      help = LicSource.methods('eherbs.lic', :print_help, within: 'Msg')[:print_help]
+      expect(help).not_to include('debug')
+    end
+
     it 'leaves the commands that do the work to the code after the chain' do
       expect(reached('stock herbs')).to be_nil
       expect(reached('blood')).to be_nil
