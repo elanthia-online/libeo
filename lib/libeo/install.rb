@@ -145,19 +145,66 @@ module LibEO
       scripts = File.join(lich_dir, 'scripts')
       files = payload_files(root)
       stale = (recorded_files(lich_dir) || []) - files
-      digests = files.to_h do |rel|
-        target = File.join(scripts, rel)
-        FileUtils.mkdir_p(File.dirname(target))
-        FileUtils.cp(File.join(root, rel), target)
-        [rel, Digest::SHA256.file(target).hexdigest]
-      end
-      # only once every file is in place: a copy that fails leaves the old
-      # install, and its manifest, as they were
+      replace(scripts, root, files)
+      digests = files.to_h { |rel| [rel, Digest::SHA256.file(File.join(scripts, rel)).hexdigest] }
+      # only once every file is in place: an install that fails leaves the
+      # old one, and its manifest, as they were
       stale.each { |rel| FileUtils.rm_f(File.join(scripts, rel)) }
       prune(scripts, stale)
       record = { 'version' => version(root), 'files' => digests }
       write_manifest(File.join(scripts, MANIFEST), JSON.pretty_generate(record))
       { version: record['version'], copied: files, removed: stale }
+    end
+
+    # What a file being put in place is called until it is, and what the file
+    # it replaces is called until every one is.
+    STAGED = '.libeo-new'
+    REPLACED = '.libeo-old'
+
+    # Put every file of the payload in place, or none. Each is copied beside
+    # its target first, so a copy that fails has changed nothing; then each
+    # takes its target's place, the old file kept beside it until all have,
+    # so a replacement that fails is undone. A library with files of two
+    # versions does not load.
+    #
+    # @api private
+    # @param scripts [String] Lich's scripts directory
+    # @param root [String] a `scripts/` directory to install from
+    # @param files [Array<String>] relative paths
+    # @return [void]
+    def replace(scripts, root, files)
+      targets = files.map { |rel| File.join(scripts, rel) }
+      files.zip(targets) do |rel, target|
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(File.join(root, rel), target + STAGED)
+      end
+      done = []
+      begin
+        targets.each do |target|
+          File.rename(target, target + REPLACED) if File.file?(target)
+          done << target
+          File.rename(target + STAGED, target)
+        end
+      rescue SystemCallError
+        done.reverse_each { |target| restore(target) }
+        raise
+      end
+    ensure
+      targets&.each { |target| FileUtils.rm_f([target + STAGED, target + REPLACED]) }
+    end
+
+    # Give a target its old file back, or take away a new one that had no
+    # file before it. One that cannot be restored is left for the others.
+    #
+    # @api private
+    def restore(target)
+      if File.file?(target + REPLACED)
+        File.rename(target + REPLACED, target)
+      else
+        FileUtils.rm_f(target)
+      end
+    rescue SystemCallError => e
+      warn "warning: could not restore #{target}: #{e.message}"
     end
 
     # The files an earlier install recorded. A manifest that cannot be read
