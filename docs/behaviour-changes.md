@@ -23,7 +23,7 @@ run in the game.**
 | ewander | main (2.0.1) | 2.3.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
-since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.63.2. Its own PRs
+since that is the version these were built from; #72 brought in the commits those PRs gained after the copy. The library is libeo 0.64.0. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 

@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.63.2')
-    EO.require('0.63.2')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.0')
+    EO.require('0.64.0')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,17 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.63.2
+       version: 0.64.0
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.64.0 (2026-11-30)
+    - change: EO::Coordination proves its token and no longer sends it. An endpoint opens each exchange with a
+      challenge; the client answers with an HMAC over the challenge, its own nonce and the request, and takes a
+      success only from an answer that carries the matching HMAC. The token went in clear in the first frame to
+      whatever listened on a descriptor's port, a closed session's port taken by another process included. The
+      frames changed, so both ends must be this version
+    - bugfix: the token is compared in constant time, in full; a request frame sent again is refused
   v0.63.2 (2026-11-30)
     - bugfix: EO::Coordination::Operations::Grant at capacity gives the place of a request that expired before
       the owner took it to a new one, the oldest first. Nothing was ever removed, so 32 tickets never used

@@ -62,6 +62,15 @@ work, and duplicate application among cooperating local processes. They are a
 safety and idempotency protocol, not a sandbox against hostile code running as
 the same operating-system user.
 
+A token is never sent. Each exchange opens with the endpoint's challenge; the
+client answers with a keyed hash over the challenge, its own nonce and its
+request, and takes a success only from an answer that carries the matching
+hash. So a descriptor that has gone stale, with another process now on its
+port, costs a client nothing but a refusal, and a request seen once cannot be
+sent again. What protects a token is its length: make it with
+`SecureRandom.hex(32)`, not from a word, since anything that hears one exchange
+can try guesses against it at leisure.
+
 ## Read-only observations
 
 The owner constructs an explicitly enabled `EO::Coordination::Session`, starts

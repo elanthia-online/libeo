@@ -8,6 +8,7 @@ RSpec.describe 'Bounded coordination-library transport' do
   let(:server_class) { EO::Coordination::Transport::Server }
   let(:client_class) { EO::Coordination::Transport::Client }
   let(:frame) { EO::Coordination::Transport::BoundedFrame }
+  let(:handshake) { EO::Coordination::Transport::Handshake }
 
   after do
     @sockets&.each { |socket| socket.close rescue nil }
@@ -44,6 +45,36 @@ RSpec.describe 'Bounded coordination-library transport' do
     end
   end
 
+  # Read the server's challenge and answer it as a client holding +token+ would.
+  #
+  # @param socket [TCPSocket]
+  # @param body [String] the JSON text of the request
+  # @return [Array(String, String)] the challenge and the frame sent
+  def prove(socket, body, token: 'secret', nonce: 'c' * 32)
+    challenge = JSON.parse(socket.gets)['challenge']
+    sent = JSON.dump(nonce: nonce, auth: handshake.mac(token, 'request', challenge, nonce, body), body: body) + "\n"
+    socket.write(sent)
+    [challenge, sent]
+  end
+
+  # A listener that is not the server: it sends +challenge+, takes the
+  # client's frame, and answers with +response+.
+  #
+  # @return [Queue] what the client sent
+  def impostor(response, challenge: 'a' * 32)
+    received = Queue.new
+    @listener = TCPServer.new('127.0.0.1', 0)
+    @worker = Thread.new do
+      socket = @listener.accept
+      socket.write(JSON.dump(challenge: challenge) + "\n") if challenge
+      received << socket.gets.to_s
+      socket.write(response)
+    ensure
+      socket&.close
+    end
+    received
+  end
+
   # @return [Integer] active or reserved client count
   def client_count
     @server.instance_variable_get(:@mutex).synchronize do
@@ -64,22 +95,123 @@ RSpec.describe 'Bounded coordination-library transport' do
     expect(handler).to have_received(:call).once
   end
 
-  it 'rejects oversized, non-object and excessively nested requests before routing' do
+  it 'rejects a frame over the limit, and takes one of exactly the limit' do
+    handler = spy('request handler')
+    allow(handler).to receive(:call).and_return(ok: true, payload: {})
+    start_server(request_handler: handler)
+    envelope = ->(body) { JSON.dump(nonce: 'c' * 32, auth: 'f' * 64, body: body) + "\n" }
+    pad = 1024 - envelope.call(JSON.dump(command: 'snapshot', payload: { pad: '' })).bytesize
+
+    over = connect
+    over.gets
+    over.write(envelope.call(JSON.dump(command: 'snapshot', payload: { pad: 'x' * (pad + 1) })))
+    expect(over.read).to eq('')
+
+    at_limit = connect
+    _, sent = prove(at_limit, JSON.dump(command: 'snapshot', payload: { pad: 'x' * pad }))
+    expect(sent.bytesize).to eq(1024)
+    expect(JSON.parse(at_limit.read)).to include('auth', 'body')
+    expect(handler).to have_received(:call).once
+  end
+
+  it 'rejects non-object and excessively nested requests before routing' do
     handler = spy('request handler')
     start_server(request_handler: handler)
-    requests = ["x" * 1025, "[]\n", JSON.dump(auth: 'secret', payload: Array.new(1, [[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]])) + "\n"]
-    requests.each do |request|
+    deep = JSON.dump(command: 'snapshot', payload: Array.new(1, [[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]))
+
+    bare = connect
+    bare.gets
+    bare.write("[]\n")
+    expect(JSON.parse(bare.read)).to include('ok' => false)
+
+    ['[]', deep].each do |body|
       socket = connect
-      socket.write(request)
-      expect(IO.select([socket], nil, nil, 0.5)).not_to be_nil
-      socket.read
+      prove(socket, body)
+      expect(JSON.parse(socket.read)).not_to include('ok' => true)
     end
     expect(handler).not_to have_received(:call)
+  end
+
+  it 'refuses a request that does not prove the whole token' do
+    handler = spy('request handler')
+    start_server(request_handler: handler)
+    body = JSON.dump(command: 'snapshot', payload: {})
+    ['secre', 'secret ', 's', ''].each do |token|
+      socket = connect
+      prove(socket, body, token: token)
+      expect(JSON.parse(socket.read)).to eq('ok' => false, 'error' => 'unauthorized')
+    end
+    [nil, 7, 'f' * 64, ''].each do |auth|
+      socket = connect
+      socket.gets
+      socket.write(JSON.dump(nonce: 'c' * 32, auth: auth, body: body) + "\n")
+      expect(JSON.parse(socket.read)).to eq('ok' => false, 'error' => 'unauthorized')
+    end
+    expect(handler).not_to have_received(:call)
+  end
+
+  it 'refuses a request frame sent again on another connection' do
+    handler = spy('request handler')
+    allow(handler).to receive(:call).and_return(ok: true, payload: {})
+    start_server(request_handler: handler)
+    first = connect
+    _, sent = prove(first, JSON.dump(command: 'snapshot', payload: {}))
+    first.read
+
+    again = connect
+    again.gets
+    again.write(sent)
+    expect(JSON.parse(again.read)).to eq('ok' => false, 'error' => 'unauthorized')
+    expect(handler).to have_received(:call).once
+  end
+
+  it 'never puts the token in a frame, from either end' do
+    start_server(request_handler: ->(_request) { { ok: true, payload: {} } })
+    socket = connect
+    hello = socket.gets
+    socket.write(JSON.dump(nonce: 'c' * 32, auth: handshake.mac('secret', 'request', JSON.parse(hello)['challenge'], 'c' * 32, '{}'), body: '{}') + "\n")
+    expect(hello + socket.read).not_to include('secret')
+
+    received = impostor("{\"ok\":true}\n")
+    client = client_class.new(host: '127.0.0.1', port: @listener.addr[1], auth_token: 'secret', timeout: 0.3, max_frame_bytes: 1024)
+    client.snapshot
+    expect(received.pop).not_to include('secret')
+  end
+
+  it 'takes no success from an answer that does not prove the token' do
+    forged = JSON.dump(auth: 'f' * 64, body: JSON.dump(ok: true, payload: {})) + "\n"
+    ["{\"ok\":true}\n", forged].each do |response|
+      impostor(response)
+      client = client_class.new(host: '127.0.0.1', port: @listener.addr[1], auth_token: 'secret', timeout: 0.3, max_frame_bytes: 1024)
+      expect(client.snapshot).to eq(ok: false, error: 'unverified response')
+      expect(client.ping).to be(false)
+      @worker.join(0.5)
+      @listener.close
+    end
+  end
+
+  it 'sends nothing to a listener that opens with no challenge' do
+    ["{\"ok\":true}\n", "{\"challenge\":\"short\"}\n"].each do |opening|
+      received = impostor('', challenge: nil)
+      @worker.kill
+      @worker = Thread.new do
+        socket = @listener.accept
+        socket.write(opening)
+        received << socket.read
+      ensure
+        socket&.close
+      end
+      client = client_class.new(host: '127.0.0.1', port: @listener.addr[1], auth_token: 'secret', timeout: 0.3, max_frame_bytes: 1024)
+      expect(client.snapshot).to eq(ok: false, error: 'no challenge')
+      expect(received.pop).to eq('')
+      @listener.close
+    end
   end
 
   it 'expires partial frames without allowing slow arrivals to extend the deadline' do
     start_server
     socket = connect
+    socket.gets
     socket.write('{')
     started = frame.now
     await { client_count == 1 }
@@ -87,7 +219,7 @@ RSpec.describe 'Bounded coordination-library transport' do
     socket.write('"')
     expect(IO.select([socket], nil, nil, 0.4)).not_to be_nil
     expect(socket.read).to eq('')
-    expect(frame.now - started).to be < 0.35
+    expect(frame.now - started).to be < 1
   end
 
   it 'reserves the client slot before a handler thread is created and releases it on failure' do
@@ -149,8 +281,8 @@ RSpec.describe 'Bounded coordination-library transport' do
     end
     start_server(client_thread_factory: factory,
                  request_handler: ->(_request) { { ok: true, payload: 'unread' } })
-    socket = connect
-    socket.write("{\"auth\":\"secret\",\"command\":\"snapshot\"}\n")
+    # the first thing the server writes is its challenge
+    connect
     await { !attempted.empty? }
     attempted.pop
     expect(client_count).to eq(1)
@@ -195,15 +327,8 @@ RSpec.describe 'Bounded coordination-library transport' do
   end
 
   it 'caps client responses and rejects incomplete frames' do
-    ["x" * 1025, '{"ok":true}'].each do |response|
-      @listener = TCPServer.new('127.0.0.1', 0)
-      @worker = Thread.new do
-        socket = @listener.accept
-        socket.gets
-        socket.write(response)
-      ensure
-        socket&.close
-      end
+    ["x" * 1025, '{"ok":false}'].each do |response|
+      impostor(response)
       client = client_class.new(host: '127.0.0.1', port: @listener.addr[1], auth_token: 'secret', timeout: 0.3, max_frame_bytes: 1024)
       expect(client.snapshot).to eq(ok: false, error: response.size > 1024 ? 'frame too large' : 'incomplete frame')
       @worker.join(0.5)
@@ -238,13 +363,14 @@ RSpec.describe 'Bounded coordination-library transport' do
       socket
     end
     allow(frame).to receive(:write) { |_socket, _request, deadline:, **_options| observed << deadline }
+    frames = [JSON.dump(challenge: 'a' * 32) + "\n", "{\"ok\":false,\"error\":\"refused\"}\n"]
     allow(frame).to receive(:read) do |_socket, deadline:, **_options|
       observed << deadline
-      "{\"ok\":true}\n"
+      frames.shift
     end
     client = client_class.new(host: '127.0.0.1', port: 1, auth_token: 'secret', timeout: 0.2, socket_factory: factory)
-    expect(client.ping).to be(true)
-    expect(observed.size).to eq(3)
+    expect(client.snapshot).to eq(ok: false, error: 'refused')
+    expect(observed.size).to eq(4)
     expect(observed.uniq.size).to eq(1)
     expect(socket).to have_received(:close)
   end

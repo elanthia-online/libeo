@@ -122,26 +122,59 @@ module EO
           raise
         end
 
-        # Sends one request with a deadline shared by connection, write and read.
+        # Sends one request with a deadline shared by connection, the server's
+        # challenge, the write and the read. The token is proved, not sent, and
+        # a success is taken only from an answer that proves it in turn.
         # @param command [String] protocol command
         # @param payload [Hash] request data
         # @return [Hash] protocol response or normalized error
         def bounded_request(command, payload)
           deadline = BoundedFrame.now + @timeout
-          frame = JSON.dump(command: command, auth: @auth_token, payload: payload) + "\n"
-          raise IOError, 'frame too large' if frame.bytesize > @max_frame_bytes
+          body = JSON.dump(command: command, payload: payload)
+          nonce = Handshake.nonce
+          # the frame's size does not depend on the MAC's value: checked before connecting
+          raise IOError, 'frame too large' if request_frame(nonce, '0' * 64, body).bytesize > @max_frame_bytes
 
           socket = @socket_factory.call(@host, @port, deadline: deadline)
-          BoundedFrame.write(socket, frame, deadline: deadline, max_bytes: @max_frame_bytes)
-          raw = BoundedFrame.read(socket, deadline: deadline, max_bytes: @max_frame_bytes)
-          response = JSON.parse(raw, symbolize_names: true, max_nesting: 16)
-          return { ok: false, error: 'invalid response type' } unless response.is_a?(Hash)
+          challenge = read_frame(socket, deadline)[:challenge]
+          raise IOError, 'no challenge' unless Handshake.nonce?(challenge)
 
-          response
+          auth = Handshake.mac(@auth_token, 'request', challenge, nonce, body)
+          BoundedFrame.write(socket, request_frame(nonce, auth, body), deadline: deadline, max_bytes: @max_frame_bytes)
+          open_answer(read_frame(socket, deadline), challenge, nonce)
         rescue StandardError => e
           { ok: false, error: e.message }
         ensure
           socket&.close rescue nil
+        end
+
+        def request_frame(nonce, auth, body) = JSON.dump(nonce: nonce, auth: auth, body: body) + "\n"
+
+        # @return [Hash] one frame, parsed
+        # @raise [IOError] when it is not a JSON object
+        def read_frame(socket, deadline)
+          frame = JSON.parse(BoundedFrame.read(socket, deadline: deadline, max_bytes: @max_frame_bytes), symbolize_names: true, max_nesting: 16)
+          raise IOError, 'invalid response type' unless frame.is_a?(Hash)
+
+          frame
+        end
+
+        # The response inside the server's answer. A sealed answer must carry
+        # the MAC only the token's holder can make; a bare one is taken only as
+        # the refusal it is, never as a success.
+        #
+        # @return [Hash]
+        def open_answer(envelope, challenge, nonce)
+          sealed = envelope[:body]
+          unless envelope.key?(:body)
+            return envelope[:ok] == false ? envelope : { ok: false, error: 'unverified response' }
+          end
+          unless sealed.is_a?(String) && Handshake.same?(envelope[:auth], Handshake.mac(@auth_token, 'response', challenge, nonce, sealed))
+            return { ok: false, error: 'unverified response' }
+          end
+
+          response = JSON.parse(sealed, symbolize_names: true, max_nesting: 16)
+          response.is_a?(Hash) ? response : { ok: false, error: 'invalid response type' }
         end
 
         # Reads a single newline-terminated JSON response without allowing

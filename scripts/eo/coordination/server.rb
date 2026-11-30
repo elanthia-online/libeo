@@ -257,15 +257,17 @@ module EO
           socket.close rescue nil
         end
 
-        # Runs one bounded exchange. Failed writes are never retried with a
+        # Runs one bounded exchange: the challenge, the client's request, the
+        # answer, under one deadline. Failed writes are never retried with a
         # blocking error response. JSON parsing uses a depth cap of 16.
         # @param socket [IO] accepted client
         # @return [void]
         def handle_bounded_client(socket)
           deadline = BoundedFrame.now + @timeout
+          challenge = Handshake.nonce
+          BoundedFrame.write(socket, JSON.dump(challenge: challenge) + "\n", deadline: deadline, max_bytes: @max_frame_bytes)
           raw = BoundedFrame.read(socket, deadline: deadline, max_bytes: @max_frame_bytes)
-          response = process_request(raw)
-          BoundedFrame.write(socket, JSON.dump(response) + "\n", deadline: deadline, max_bytes: @max_frame_bytes)
+          BoundedFrame.write(socket, bounded_answer(raw, challenge) + "\n", deadline: deadline, max_bytes: @max_frame_bytes)
         rescue StandardError
           nil
         ensure
@@ -304,6 +306,35 @@ module EO
         end
         private :read_request
 
+        # The answer to one bounded request: sealed with the token when the
+        # request proved it, a bare refusal otherwise. The token itself is
+        # never in a frame; the handler is handed it as before.
+        #
+        # @param raw [String] the client's frame
+        # @param challenge [String] the nonce this exchange opened with
+        # @return [String] the JSON frame to send, without its newline
+        def bounded_answer(raw, challenge)
+          envelope = JSON.parse(raw.to_s, symbolize_names: true, max_nesting: 16)
+          return JSON.dump(ok: false, error: 'invalid request type') unless envelope.is_a?(Hash)
+
+          nonce, auth, body = envelope.values_at(:nonce, :auth, :body)
+          proven = Handshake.nonce?(nonce) && body.is_a?(String) &&
+                   Handshake.same?(auth, Handshake.mac(@auth_token, 'request', challenge, nonce, body))
+          return JSON.dump(unauthorized_response) unless proven
+
+          request = JSON.parse(body, symbolize_names: true, max_nesting: 16)
+          response = if request.is_a?(Hash)
+                       dispatch(command: request[:command], auth: @auth_token, payload: request[:payload])
+                     else
+                       { ok: false, error: 'invalid request type' }
+                     end
+          sealed = JSON.dump(response)
+          JSON.dump(auth: Handshake.mac(@auth_token, 'response', challenge, nonce, sealed), body: sealed)
+        rescue StandardError => e
+          JSON.dump(ok: false, error: e.message)
+        end
+        private :bounded_answer
+
         # Parses and routes a single JSON request.
         #
         # @param raw [String, nil] one request line encoded as JSON
@@ -312,6 +343,17 @@ module EO
           request = JSON.parse(raw.to_s, symbolize_names: true, max_nesting: @bounded ? 16 : 100)
           return { ok: false, error: 'invalid request type' } unless request.is_a?(Hash)
           return unauthorized_response unless authorized?(request)
+
+          dispatch(request)
+        rescue StandardError => e
+          { ok: false, error: e.message }
+        end
+
+        # Routes a request that has proved the token.
+        #
+        # @param request [Hash] command, auth and payload
+        # @return [Hash] normalized protocol response
+        def dispatch(request)
           return @request_handler.call(request) if @request_handler
 
           case request[:command]
