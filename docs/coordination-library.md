@@ -69,7 +69,8 @@ hash. So a descriptor that has gone stale, with another process now on its
 port, costs a client nothing but a refusal, and a request seen once cannot be
 sent again. What protects a token is its length: make it with
 `SecureRandom.hex(32)`, not from a word, since anything that hears one exchange
-can try guesses against it at leisure.
+can try guesses against it at leisure. A session, a grant and their clients
+raise `ArgumentError` for a token shorter than 32 characters.
 
 ## Read-only observations
 

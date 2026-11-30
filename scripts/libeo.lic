@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.64.10')
-    EO.require('0.64.10')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.0')
+    EO.require('0.65.0')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.64.10
+       version: 0.65.0
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.0 (2026-11-30)
+    - change: EO::Coordination refuses a token shorter than 32 characters (SecureRandom.hex(16) or longer):
+      Session, Operations::Grant and their clients raise ArgumentError for one. Any non-empty token was
+      taken, and nothing limits how often a token is guessed. Schema.token? and TOKEN_MIN_BYTES are new
   v0.64.10 (2026-11-30)
     - bugfix: an EO::Coordination endpoint logs the first request with a wrong token, then one line a minute
       that counts them; it wrote a line to Lich's log for every one

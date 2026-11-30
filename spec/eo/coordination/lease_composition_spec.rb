@@ -155,7 +155,7 @@ RSpec.describe 'Coordination operation/lease composition gate' do
       game: 'TEST', character: name, incarnation: "#{name.downcase}-one",
       connection_generation: 0, run_id: 'lease-harness'
     }.freeze
-    token = "token-#{name.downcase}"
+    token = "token-#{name.downcase}-0123456789abcdef0123456789abcdef"
     grant = EO::Coordination::Operations::Grant.new(
       session: session, peer: identity, control_token: token,
       operations: definitions, enabled: true, clock: clock

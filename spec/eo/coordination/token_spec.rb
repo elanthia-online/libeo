@@ -36,6 +36,39 @@ RSpec.describe 'A coordination token' do
     expect(printed['EO::Coordination::Transport::Server']).to include('127.0.0.1')
   end
 
+  describe 'shorter than 32 characters' do
+    let(:short) { 'a' * 31 }
+    let(:descriptor) { { protocol_version: 1, host: '127.0.0.1', port: 12_345, identity: identity } }
+    let(:holder) { Struct.new(:identity).new(identity) }
+    let(:operations) { { 'hold' => { required: [], optional: [] } } }
+
+    it 'is refused by a session and by a reader, and one of 32 is taken' do
+      expect { EO::Coordination::Session.new(game: 'GS3', character: 'Skooshii', run_id: 'run', read_token: short) }
+        .to raise_error(ArgumentError, 'read token of at least 32 characters required')
+      expect { EO::Coordination::Client.new(descriptor: descriptor, read_token: short) }
+        .to raise_error(ArgumentError, 'read token of at least 32 characters required')
+      expect(EO::Coordination::Session.new(game: 'GS3', character: 'Skooshii', run_id: 'run', read_token: "#{short}a")).to be_a(EO::Coordination::Session)
+      expect(EO::Coordination::Client.new(descriptor: descriptor, read_token: "#{short}a")).to be_a(EO::Coordination::Client)
+    end
+
+    it 'is refused by a grant and by a requester, and one of 32 is taken' do
+      expect { EO::Coordination::Operations::Grant.new(session: holder, peer: peer, control_token: short, operations: operations) }
+        .to raise_error(ArgumentError, 'control token of at least 32 characters required')
+      expect { EO::Coordination::Operations::Client.new(descriptor: descriptor.merge(peer: peer), control_token: short, local_identity: peer) }
+        .to raise_error(ArgumentError, 'control token of at least 32 characters required')
+      expect(EO::Coordination::Operations::Grant.new(session: holder, peer: peer, control_token: "#{short}a", operations: operations))
+        .to be_a(EO::Coordination::Operations::Grant)
+      expect(EO::Coordination::Operations::Client.new(descriptor: descriptor.merge(peer: peer), control_token: "#{short}a", local_identity: peer))
+        .to be_a(EO::Coordination::Operations::Client)
+    end
+
+    it 'is not what SecureRandom.hex(16) gives, and no token is over 256 bytes' do
+      expect(EO::Coordination::Schema.token?(SecureRandom.hex(16))).to be(true)
+      expect(EO::Coordination::Schema.token?(nil)).to be(false)
+      expect(EO::Coordination::Schema.token?('a' * 257)).to be(false)
+    end
+  end
+
   it 'is not read back from a server' do
     server = EO::Coordination::Transport::Server.new(host: '127.0.0.1', port: 0, registry: nil, auth_token: token)
     expect(server).not_to respond_to(:auth_token)

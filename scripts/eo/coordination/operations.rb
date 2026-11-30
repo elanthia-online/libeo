@@ -184,7 +184,8 @@ module EO
       class Grant
         # @param session [#identity] current native coordination Session
         # @param peer [Hash] exact granted peer identity
-        # @param control_token [String] credential separate from read/discovery tokens
+        # @param control_token [String] credential separate from read/discovery
+        #   tokens, TOKEN_MIN_BYTES or longer
         # @param operations [Hash] operation => {required: [], optional: []}
         # @param enabled [Boolean] false keeps the grant completely inert
         # @param capacity [Integer] maximum retained request receipts: live
@@ -199,7 +200,7 @@ module EO
           unless Coordination::Schema.identity?(identity) && Coordination::Schema.identity?(peer)
             raise ArgumentError, 'grant requires exact session and peer identities'
           end
-          raise ArgumentError, 'control token required' unless Coordination::Schema.string?(control_token)
+          raise ArgumentError, "control token of at least #{TOKEN_MIN_BYTES} characters required" unless Coordination::Schema.token?(control_token)
           unless capacity.is_a?(Integer) && capacity.positive? && capacity <= 1_024
             raise ArgumentError, 'invalid receipt capacity'
           end
@@ -527,7 +528,8 @@ module EO
       # validity window.
       class Client
         # @param descriptor [Hash] token-free Grant descriptor
-        # @param control_token [String] separately exchanged grant credential
+        # @param control_token [String] separately exchanged grant credential,
+        #   TOKEN_MIN_BYTES or longer
         # @param local_identity [Hash] exact identity named as descriptor peer
         # @param timeout [Numeric] bounded connect/write/read deadline
         # @param transport [#request, nil] injected transport for tests
@@ -535,7 +537,7 @@ module EO
           unless Contract.descriptor?(descriptor) && descriptor[:peer] == local_identity
             raise ArgumentError, 'invalid operation descriptor or peer identity'
           end
-          raise ArgumentError, 'control token required' unless Coordination::Schema.string?(control_token)
+          raise ArgumentError, "control token of at least #{TOKEN_MIN_BYTES} characters required" unless Coordination::Schema.token?(control_token)
 
           @descriptor = Contract.copy(descriptor)
           @identity = @descriptor[:identity]

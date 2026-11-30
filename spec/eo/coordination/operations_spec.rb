@@ -19,7 +19,7 @@ RSpec.describe EO::Coordination::Operations do
       'hold'  => { required: [], optional: [] } }
   end
   let(:grant) do
-    described_class::Grant.new(session: session, peer: peer, control_token: 'control-token',
+    described_class::Grant.new(session: session, peer: peer, control_token: 'control-token-0123456789abcdef0123456789abcdef',
                                operations: operations, enabled: true, clock: -> { now.first })
   end
   let(:descriptor) do
@@ -28,12 +28,12 @@ RSpec.describe EO::Coordination::Operations do
   let(:transport) do
     double('bounded transport').tap do |instance|
       allow(instance).to receive(:request) do |command, payload|
-        grant.send(:route, command: command, auth: 'control-token', payload: payload)
+        grant.send(:route, command: command, auth: 'control-token-0123456789abcdef0123456789abcdef', payload: payload)
       end
     end
   end
   let(:client) do
-    described_class::Client.new(descriptor: descriptor, control_token: 'control-token',
+    described_class::Client.new(descriptor: descriptor, control_token: 'control-token-0123456789abcdef0123456789abcdef',
                                 local_identity: peer, transport: transport)
   end
 
@@ -41,7 +41,7 @@ RSpec.describe EO::Coordination::Operations do
 
   it 'is inert unless explicitly enabled' do
     expect(EO::Coordination::Transport::Server).not_to receive(:new)
-    disabled = described_class::Grant.new(session: session, peer: peer, control_token: 'token',
+    disabled = described_class::Grant.new(session: session, peer: peer, control_token: 'token-0123456789abcdef0123456789abcdef',
                                           operations: operations)
     expect(disabled.start).to be(false)
     expect(disabled.descriptor).to be_nil
@@ -53,14 +53,14 @@ RSpec.describe EO::Coordination::Operations do
     server = instance_double(EO::Coordination::Transport::Server, start: true, running?: true,
                              host: '127.0.0.1', port: 34_567, stop: nil)
     expect(EO::Coordination::Transport::Server).to receive(:new).with(
-      host: '127.0.0.1', port: 0, registry: nil, auth_token: 'control-token',
+      host: '127.0.0.1', port: 0, registry: nil, auth_token: 'control-token-0123456789abcdef0123456789abcdef',
       request_handler: kind_of(Method), max_frame_bytes: 16_384, max_clients: 4, timeout: 0.25
     ).and_return(server)
 
     expect(grant.start).to be(true)
     expect(grant.descriptor).to eq(descriptor.merge(port: 34_567))
     expect(grant.descriptor.keys).to contain_exactly(:protocol_version, :host, :port, :identity, :peer)
-    expect(grant.descriptor.to_s).not_to include('control-token')
+    expect(grant.descriptor.to_s).not_to include('control-token-0123456789abcdef0123456789abcdef')
   end
 
   it 'delivers a validated request to its owner and reports outcome separately from cleanup' do
@@ -174,13 +174,13 @@ RSpec.describe EO::Coordination::Operations do
   end
 
   it 'fails closed at capacity without evicting valid replay protection' do
-    limited = described_class::Grant.new(session: session, peer: peer, control_token: 'token',
+    limited = described_class::Grant.new(session: session, peer: peer, control_token: 'token-0123456789abcdef0123456789abcdef',
                                          operations: operations, enabled: true, capacity: 1)
     limited_transport = double('limited transport')
     allow(limited_transport).to receive(:request) do |command, payload|
-      limited.send(:route, command: command, auth: 'token', payload: payload)
+      limited.send(:route, command: command, auth: 'token-0123456789abcdef0123456789abcdef', payload: payload)
     end
-    limited_client = described_class::Client.new(descriptor: descriptor, control_token: 'token',
+    limited_client = described_class::Client.new(descriptor: descriptor, control_token: 'token-0123456789abcdef0123456789abcdef',
                                                  local_identity: peer, transport: limited_transport)
 
     expect(limited_client.submit(request_id: 'kept', operation: 'hold')[:ok]).to be(true)
@@ -192,7 +192,7 @@ RSpec.describe EO::Coordination::Operations do
 
   context 'with every receipt slot taken' do
     let(:grant) do
-      described_class::Grant.new(session: session, peer: peer, control_token: 'control-token',
+      described_class::Grant.new(session: session, peer: peer, control_token: 'control-token-0123456789abcdef0123456789abcdef',
                                  operations: operations, enabled: true, capacity: 2, clock: -> { now.first })
     end
 
@@ -298,7 +298,7 @@ RSpec.describe EO::Coordination::Operations do
 
   it 'rejects invalid client receipts rather than trusting transport data' do
     bad = double('bad transport', request: { ok: true, payload: { state: 'settled' } })
-    peer_client = described_class::Client.new(descriptor: descriptor, control_token: 'token',
+    peer_client = described_class::Client.new(descriptor: descriptor, control_token: 'token-0123456789abcdef0123456789abcdef',
                                               local_identity: peer, transport: bad)
     expect(peer_client.result(request_id: 'request'))
       .to eq(ok: false, error: 'invalid_receipt')
@@ -311,7 +311,7 @@ RSpec.describe EO::Coordination::Operations do
       owner_tick: 1, result: nil
     }
     wrong = double('misrouted transport', request: { ok: true, payload: receipt })
-    peer_client = described_class::Client.new(descriptor: descriptor, control_token: 'token',
+    peer_client = described_class::Client.new(descriptor: descriptor, control_token: 'token-0123456789abcdef0123456789abcdef',
                                               local_identity: peer, transport: wrong)
     expect(peer_client.result(request_id: 'expected'))
       .to eq(ok: false, error: 'invalid_receipt')
@@ -325,7 +325,7 @@ RSpec.describe EO::Coordination::Operations do
       owner_tick: 1, result: nil
     }
     wrong = double('cross-session transport', request: { ok: true, payload: receipt })
-    peer_client = described_class::Client.new(descriptor: descriptor, control_token: 'token',
+    peer_client = described_class::Client.new(descriptor: descriptor, control_token: 'token-0123456789abcdef0123456789abcdef',
                                               local_identity: peer, transport: wrong)
     expect(peer_client.result(request_id: 'expected'))
       .to eq(ok: false, error: 'invalid_receipt')
@@ -333,7 +333,7 @@ RSpec.describe EO::Coordination::Operations do
 
   it 'works end to end over the real bounded loopback transport' do
     expect(grant.start).to be(true)
-    network = described_class::Client.new(descriptor: grant.descriptor, control_token: 'control-token',
+    network = described_class::Client.new(descriptor: grant.descriptor, control_token: 'control-token-0123456789abcdef0123456789abcdef',
                                           local_identity: peer)
     expect(network.submit(request_id: 'network-one', operation: 'probe', arguments: { value: 4 })[:payload])
       .to include(state: 'pending')

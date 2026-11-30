@@ -8,7 +8,7 @@ RSpec.describe EO::Coordination do
   let(:now) { [100.0] }
   let(:session) do
     described_class::Session.new(game: 'GS3', character: 'Example', run_id: 'hunt-1',
-                                 read_token: 'explicit-read-token', enabled: true, clock: -> { now.first })
+                                 read_token: 'explicit-read-token-0123456789abcdef0123456789abcdef', enabled: true, clock: -> { now.first })
   end
   let(:projection) do
     { identity: session.identity, sequence: 1, owner_tick: 1, connected: true,
@@ -25,7 +25,7 @@ RSpec.describe EO::Coordination do
     end
   end
   let(:client) do
-    described_class::Client.new(descriptor: descriptor, read_token: 'explicit-read-token',
+    described_class::Client.new(descriptor: descriptor, read_token: 'explicit-read-token-0123456789abcdef0123456789abcdef',
                                 clock: -> { now.first }, transport: transport)
   end
 
@@ -33,7 +33,7 @@ RSpec.describe EO::Coordination do
 
   it 'does not create a listener or threads by default' do
     expect(EO::Coordination::Transport::Server).not_to receive(:new)
-    disabled = described_class::Session.new(game: 'GS3', character: 'Example', run_id: 'run', read_token: 'token')
+    disabled = described_class::Session.new(game: 'GS3', character: 'Example', run_id: 'run', read_token: 'token-0123456789abcdef0123456789abcdef')
     expect(disabled.start).to be(false)
     expect(disabled.descriptor).to be_nil
     expect(disabled.publish(**projection.merge(identity: disabled.identity))).to be(false)
@@ -45,7 +45,7 @@ RSpec.describe EO::Coordination do
     server = instance_double(EO::Coordination::Transport::Server, start: true, running?: true,
                              host: '127.0.0.1', port: 34_567, stop: nil)
     expect(EO::Coordination::Transport::Server).to receive(:new).with(
-      host: '127.0.0.1', port: 0, registry: nil, auth_token: 'explicit-read-token',
+      host: '127.0.0.1', port: 0, registry: nil, auth_token: 'explicit-read-token-0123456789abcdef0123456789abcdef',
       request_handler: kind_of(Method), max_frame_bytes: 16_384, max_clients: 4, timeout: 0.25
     ).and_return(server)
     expect(session.start).to be(true)
@@ -122,10 +122,10 @@ RSpec.describe EO::Coordination do
       { sources: projection[:sources].merge(room: projection[:sources][:room].merge(connection_generation: 9)) }
     ]
     cases.each do |change|
-      isolated = described_class::Session.new(game: 'GS3', character: 'Example', run_id: 'hunt-1', read_token: 'token', enabled: true)
+      isolated = described_class::Session.new(game: 'GS3', character: 'Example', run_id: 'hunt-1', read_token: 'token-0123456789abcdef0123456789abcdef', enabled: true)
       expect(isolated.publish(**projection.merge(change).merge(identity: isolated.identity))).to be(true)
       response = isolated.send(:handle, 'snapshot', protocol_version: 1, expected_identity: isolated.identity, fields: %w[room readiness])
-      peer = described_class::Client.new(descriptor: descriptor.merge(identity: isolated.identity), read_token: 'token',
+      peer = described_class::Client.new(descriptor: descriptor.merge(identity: isolated.identity), read_token: 'token-0123456789abcdef0123456789abcdef',
                                          transport: double(request: response))
       expect(peer.snapshot[:payload][:ready]).to be(false)
       isolated.close
@@ -135,7 +135,7 @@ RSpec.describe EO::Coordination do
   it 'adds its whole local round trip to reported ages without comparing clocks' do
     session.publish(**projection)
     ticks = [5_000.0, 5_000.9]
-    peer = described_class::Client.new(descriptor: descriptor, read_token: 'token', clock: -> { ticks.shift }, transport: transport)
+    peer = described_class::Client.new(descriptor: descriptor, read_token: 'token-0123456789abcdef0123456789abcdef', clock: -> { ticks.shift }, transport: transport)
     result = peer.snapshot[:payload]
     expect(result[:sources][:readiness][:age]).to be_within(0.00001).of(1.1)
     expect(result[:ready]).to be(false)
@@ -181,7 +181,7 @@ RSpec.describe EO::Coordination do
     response = session.send(:handle, 'snapshot', protocol_version: 1, expected_identity: session.identity, fields: %w[room readiness])
     allow(transport).to receive(:request).and_return(response)
     ticks = [5_000.0, 5_000.7, 5_000.9, 5_000.9]
-    peer = described_class::Client.new(descriptor: descriptor, read_token: 'token', clock: -> { ticks.shift }, transport: transport)
+    peer = described_class::Client.new(descriptor: descriptor, read_token: 'token-0123456789abcdef0123456789abcdef', clock: -> { ticks.shift }, transport: transport)
     expect(peer.snapshot[:payload][:ready]).to be(true)
     replay = peer.snapshot[:payload]
     expect(replay[:sources][:readiness][:age]).to be_within(0.00001).of(1.1)
@@ -217,7 +217,7 @@ RSpec.describe EO::Coordination do
     expect(session.send(:handle, 'ping', base.merge(expected_identity: session.identity.merge(run_id: 'other')))[:ok]).to be(false)
     expect(session.send(:handle, 'snapshot', base.merge(fields: ['world']))[:ok]).to be(false)
     expect(session.send(:handle, 'snapshot', base.merge(fields: %w[room readiness], eval: 'anything'))[:ok]).to be(false)
-    expect(session.send(:route, command: 'ping', auth: 'token', payload: base, eval: 'anything')[:ok]).to be(false)
+    expect(session.send(:route, command: 'ping', auth: 'token-0123456789abcdef0123456789abcdef', payload: base, eval: 'anything')[:ok]).to be(false)
     %w[upsert remove hold release request result eval execute].each do |command|
       expect(session.send(:handle, command, base)[:ok]).to be(false)
     end
@@ -268,21 +268,21 @@ RSpec.describe EO::Coordination do
   end
 
   it 'rejects non-loopback descriptors and missing explicit read credentials' do
-    expect { described_class::Client.new(descriptor: descriptor.merge(host: 'example.org'), read_token: 'token') }.to raise_error(ArgumentError)
+    expect { described_class::Client.new(descriptor: descriptor.merge(host: 'example.org'), read_token: 'token-0123456789abcdef0123456789abcdef') }.to raise_error(ArgumentError)
     expect { described_class::Client.new(descriptor: descriptor, read_token: '') }.to raise_error(ArgumentError)
   end
 
   it 'serves only authenticated read snapshots over the reused loopback transport', :real_socket do
     expect(session.start).to be(true)
     expect(session.publish(**projection)).to be(true)
-    peer = described_class::Client.new(descriptor: session.descriptor, read_token: 'explicit-read-token')
+    peer = described_class::Client.new(descriptor: session.descriptor, read_token: 'explicit-read-token-0123456789abcdef0123456789abcdef')
     expect(peer.ping).to be(true)
     expect(peer.snapshot[:payload][:ready]).to be(true)
-    unauthorized = described_class::Client.new(descriptor: session.descriptor, read_token: 'native-discovery-token')
+    unauthorized = described_class::Client.new(descriptor: session.descriptor, read_token: 'native-discovery-token-0123456789abcdef0123456789abcdef')
     expect(unauthorized.ping).to be(false)
     expect(unauthorized.snapshot[:ok]).to be(false)
     raw = EO::Coordination::Transport::Client.new(
-      host: session.descriptor[:host], port: session.descriptor[:port], auth_token: 'explicit-read-token',
+      host: session.descriptor[:host], port: session.descriptor[:port], auth_token: 'explicit-read-token-0123456789abcdef0123456789abcdef',
       max_frame_bytes: 16_384, timeout: 0.25
     )
     expect(raw.request('upsert', pid: 123)[:ok]).to be(false)
