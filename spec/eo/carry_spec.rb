@@ -3,6 +3,8 @@
 require 'tmpdir'
 require_relative 'eo_helper'
 require_relative '../../scripts/eo/settings'
+# EO.parse_eastern, which reads the date SIMU DUR gives
+require_relative '../../scripts/eo/brooch'
 require_relative '../../scripts/eo/inventory/carry'
 
 # Nisugi's measurements on 2026-11-12: Half-Elf, base STR 100 / CON 97,
