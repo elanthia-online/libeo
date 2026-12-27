@@ -5,10 +5,15 @@
   contributors: Tysong
           game: Gemstone
           tags: dispel, unpoison, undisease, disarmed, effects
-      required: Lich >= 5.26.0
-       version: 3.0.3
+      required: Lich >= 5.28.0
+       version: 3.0.4
 
   Improvements:
+  v3.0.4  (2026-12-26)
+    - change: the setup window needs Lich 5.28.0, the Lich that rolls out the WebUI (5.26.0 before); on
+      5.26 or 5.27 setup says to update Lich, as upstream does. Without the window it says to edit
+      ecleanse.yaml and run ;ecleanse load (the command-line options do not change settings), as
+      upstream. Needs libeo 0.65.17
   v3.0.3  (2026-11-30)
     - fix: ;ecleanse setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window
       while Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
@@ -230,9 +235,9 @@ rescue LoadError => e
   Lich::Messaging.msg('error', "ecleanse needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
   exit
 end
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
-EO.require('0.65.3')
-# The header asks Lich 5.26.0 for the setup window; the command line runs on 5.22.0
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
+EO.require('0.65.17')
+# The header asks Lich 5.28.0 for the setup window; the command line runs on 5.22.0
 Script.require_lich_version!('5.22.0')
 
 require 'yaml'
@@ -1029,9 +1034,9 @@ module Ecleanse
   case Script.current.vars[0]
   when /^setup$/i
     if EO::Settings.missing_window == :lich
-      respond %q( Ecleanse setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;ecleanse help).)
+      respond %q( Ecleanse setup needs Lich 5.28.0 or later (Lich's WebUI). Please update Lich, or edit ecleanse.yaml in your Lich data folder (<game>/<character>/) and then run ;ecleanse load.)
     elsif !Ecleanse::Setup.available?
-      respond ' Ecleanse setup has no window while Lich runs with --no-gui; the command-line options still work (;ecleanse help).'
+      respond ' Ecleanse setup has no window while Lich runs with --no-gui. To change settings, edit ecleanse.yaml in your Lich data folder (<game>/<character>/), then run ;ecleanse load.'
     else
       Ecleanse::Setup.new(Ecleanse.data.settings).start
     end

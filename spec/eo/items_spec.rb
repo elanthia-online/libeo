@@ -293,23 +293,58 @@ RSpec.describe EO::Items do
       expect(changes).to eq([disk])
     end
 
-    it 'takes a new disk once Lich knows it, and none when it never does' do
-      appears = 'A small circular container suddenly appears and floats rather serenely over to you.'
-      hook = watching(nil)
-      hook.call(appears)
-      expect(changes).to be_empty
-      looks = 0
-      mine = disk
-      Disk.define_singleton_method(:mine) { (looks += 1) > 3 ? mine : nil }
-      hook.call(appears)
-      expect(changes).to eq([disk])
+    describe 'a new disk' do
+      let(:appears) { 'A small circular container suddenly appears and floats rather serenely over to you.' }
+      let(:room) { '<compDef id="room objs">You also see a <a exist="-99" noun="disk">Nisugi disk</a>.</compDef>' }
+
+      before { described_class.instance_variable_set(:@expected, false) }
+
+      it 'is taken at its message when Lich already lists it' do
+        lich_disk[0] = disk
+        watching(nil).call(appears)
+        expect(changes).to eq([disk])
+      end
+
+      it 'is taken on the first line after its message that finds it listed, without waiting' do
+        described_class.define_singleton_method(:sleep) { |*| raise 'the hook waited' }
+        hook = watching(nil)
+        hook.call(appears)
+        expect(changes).to be_empty
+        lich_disk[0] = disk
+        hook.call(room)
+        expect(changes).to eq([disk])
+        hook.call('You swing a broadsword at a kobold!')
+        expect(changes).to eq([disk])
+      end
+
+      it 'is still taken when a run starts between its message and its listing' do
+        watching(nil).call(appears)
+        hooks.clear
+        lich_disk[0] = disk
+        watching(nil).call(room)
+        expect(changes).to eq([disk])
+      end
+
+      it 'is taken again after the one held disintegrates' do
+        lich_disk[0] = disk
+        hook = watching(disk)
+        hook.call('The <a exist="-99" noun="disk">Nisugi disk</a> disintegrates.')
+        hook.call(appears)
+        expect(changes).to eq([nil, disk])
+      end
+
+      it 'is not looked for on other lines when none is on its way' do
+        lich_disk[0] = disk
+        watching(nil).call('You swing a broadsword at a kobold!')
+        expect(changes).to be_empty
+      end
     end
 
-    it 'is added once' do
+    it 'replaces a hook an earlier run added' do
       watching(nil)
       first = hooks['eloot_diskintegration']
       watching(nil)
-      expect(hooks['eloot_diskintegration']).to equal(first)
+      expect(hooks['eloot_diskintegration']).not_to equal(first)
     end
 
     it 'waits for the disk for the seconds given and opens it, or answers nil' do

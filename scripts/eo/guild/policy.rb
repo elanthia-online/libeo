@@ -7,10 +7,12 @@ module EO
     # from its own settings; the library reads nothing else.
     TaskPolicy = Struct.new(:types, :creature_exclude, :herb_exclude, :gem_exclude, :location_exclude,
                             :remove_heirloom, :use_boosts, :boost_type, :use_vouchers, :extra_skin,
-                            keyword_init: true) do
+                            :escort_types, keyword_init: true) do
+      # escort_types: the trips wanted ("landing_to_icemule"), or nil to take
+      # any escort the types allow
       def initialize(types: Tables::BOUNTY_TYPES, creature_exclude: [], herb_exclude: [], gem_exclude: [],
                      location_exclude: [], remove_heirloom: false, use_boosts: false, boost_type: nil,
-                     use_vouchers: false, extra_skin: 0)
+                     use_vouchers: false, extra_skin: 0, escort_types: nil)
         super
       end
 
@@ -43,6 +45,8 @@ module EO
           'heirloom loot tasks are not wanted'
         elsif rejected_types.include?(Tables::CROSSWALK[task.type])
           "#{Tables::CROSSWALK[task.type]} tasks are not wanted"
+        elsif task.type == :escort && escort_types && !Array(escort_types).include?(Escort.trip(task.start, task.destination))
+          "Escort to #{task.destination} is not a selected escort route"
         end
       end
 

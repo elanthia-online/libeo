@@ -13,14 +13,22 @@
   Use   ;ewander <npc1> <npc2>    to stop and target specific npcs (priority order, left to right).
   Use   ;ewander <pc>             to stop for another specific character.
   Use   ;ewander                  to stop for any targetable npcs.
+  Use   ;ewander --compass        to only move in compass directions (plus up, down and out), so it
+                                  never takes elevators, doors, gates, etc. Works with names too:
+                                  ;ewander --compass <npc1> <npc2>
+                                  If a room has no compass exit, it says so and waits there.
 
    author: elanthia-online
      game: Gemstone
      tags: movement
  required: Lich >= 5.22.0
-  version: 2.3.1
+  version: 2.4.0
 
   changelog:
+    2.4.0 (2026-12-26):
+      - add --compass to only wander in compass directions, up, down and out (no elevators,
+        doors, etc.); as upstream 2.1.0. Needs libeo 0.65.16
+      - say so when a room has no usable exit, instead of waiting silently
     2.3.1 (2026-11-30):
       - fix: a script that needs libeo says how to add it when libeo is not
         installed; it ended on "script library not found: libeo" and a
@@ -84,8 +92,8 @@ rescue LoadError => e
   Lich::Messaging.msg('error', "ewander needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
   exit
 end
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.49.0')
-EO.require('0.49.0')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.16')
+EO.require('0.65.16')
 
 module EWander
   # ---------------------------------------------------------------------------
@@ -141,10 +149,31 @@ module EWander
       $wander_rooms ||= []
     end
 
-    def wander!
+    # @param compass [Boolean] only compass moves, up, down and out
+    def wander!(compass: false)
       # an eloot loot grab in progress finishes before the next step
       wait_while { ($loot_grab_list.length.to_i > 0) || $loot_working }
-      sleep Settings.delay unless EO::Wander.step(wander_rooms, avoid: Settings.boundary)
+      if EO::Wander.step(wander_rooms, avoid: Settings.boundary, compass: compass)
+        clear_stuck
+      else
+        announce_stuck(Room.current)
+        sleep Settings.delay
+      end
+    end
+
+    # Say why wandering has stopped, once per stay in a room.
+    #
+    # @param room [Room, nil] the room with no usable exit
+    def announce_stuck(room)
+      return if room.nil? || @stuck_room_id == room.id
+
+      @stuck_room_id = room.id
+      echo "no usable exit from room #{room.id} (--compass or boundaries); waiting here"
+    end
+
+    # Let the next stuck room be announced, even if it is the same one.
+    def clear_stuck
+      @stuck_room_id = nil
     end
   end
 
@@ -165,8 +194,20 @@ module EWander
       when /\Adelay\z/i        then set_delay(script)
       when /\Alist\z/i         then show_list
       when /\Aclear\z/i        then clear_all
-      when nil                 then Loops.wander_any_target
-      else                          Loops.wander_named_targets(script)
+      else                          wander(args.drop(1))
+      end
+    end
+
+    # @param names [Array<String>] NPC/PC names, with --compass anywhere among them
+    def wander(names)
+      flags, names = names.partition { |arg| arg =~ /\A--compass\z/i }
+      compass = flags.any?
+      Movement.clear_stuck
+
+      if names.empty?
+        Loops.wander_any_target(compass: compass)
+      else
+        Loops.wander_named_targets(names, compass: compass)
       end
     end
 
@@ -182,6 +223,10 @@ module EWander
         ;ewander list             shows saved boundaries and npc info
         ;ewander <npc1> <npc2>    wanders around, stopping only for the given npcs
         ;ewander                  wanders around, stopping only for targetable npcs
+        ;ewander --compass        only moves in compass directions, up, down and out
+                                  (no elevators, doors, etc.); can be combined with npcs:
+                                  ;ewander --compass <npc1> <npc2>
+                                  says so and waits if a room has no compass exit
 
       HELP
     end
@@ -284,9 +329,9 @@ module EWander
     module_function
 
     # Wander stopping for any hostile NPC (no name args given)
-    def wander_any_target
+    def wander_any_target(compass: false)
       loop do
-        Movement.wander!
+        Movement.wander!(compass: compass)
         npcs = GameObj.targets
         npcs = npcs.reject { |npc| Settings.untargetable.include?(npc.name) }
 
@@ -303,8 +348,7 @@ module EWander
     end
 
     # Wander stopping for specific named NPCs / PCs
-    def wander_named_targets(script)
-      names    = script.vars[1..]
+    def wander_named_targets(names, compass: false)
       pc_regex = /#{names.join('|')}/i
 
       loop do
@@ -328,7 +372,7 @@ module EWander
           end
         end
 
-        Movement.wander!
+        Movement.wander!(compass: compass)
 
         # Post-move: matching PC detected -> stop
         if GameObj.pcs.any? { |pc| pc.noun =~ pc_regex }

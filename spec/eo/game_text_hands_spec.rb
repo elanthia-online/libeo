@@ -39,6 +39,37 @@ RSpec.describe EO::Hands, 'on real get and put lines' do
     end
   end
 
+  describe 'the hands line' do
+    let(:took) { line('<right exist="235206796" noun="baselard">gleaming steel baselard</right><dialogData') }
+    let(:emptied) { line("<right>Empty</right><dialogData id='encum'>") }
+    let(:both) { line('</dialogData><right exist="163170917" noun="opal">white opal</right><right>Empty</right>') }
+
+    it 'takes a hand taking something for GET, as a scripted draw leaves it' do
+      expect(took).to match(described_class::TOOK).and match(described_class::GET)
+      expect(took).not_to match(described_class::EMPTIED)
+    end
+
+    it 'takes a hand left empty for PUT, as a scripted stow leaves it' do
+      expect(emptied).to match(described_class::EMPTIED).and match(described_class::PUT)
+      expect(emptied).not_to match(described_class::TOOK)
+    end
+
+    it 'finds the hands behind the encumbrance dialog on the same line' do
+      expect(both).to match(described_class::TOOK).and match(described_class::EMPTIED)
+    end
+
+    it 'ends an answer at the hands line' do
+      [took, emptied, both].each { |l| expect(l).to match(described_class::HAND_DONE) }
+    end
+
+    it 'does not take a hand tag that room text carries' do
+      quoted = %(Nisugi says, "#{emptied[0, 20]}" and #{took[0, 70]})
+      [described_class::TOOK, described_class::EMPTIED, described_class::HAND_DONE].each do |pattern|
+        expect(quoted).not_to match(pattern)
+      end
+    end
+  end
+
   describe 'MISSING' do
     it 'knows "Get what?" and "I could not find what you were referring to."' do
       expect(seen('Get what?')).to match(described_class::MISSING)

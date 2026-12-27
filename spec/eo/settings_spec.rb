@@ -25,54 +25,60 @@ RSpec.describe EO::Settings do
     end
   end
 
+  # Lich 5.28.0 loads Lich::API.webui_page at boot, with its windows on or not;
+  # 5.26 and 5.27 carry an older WebUI that another script can load.
+  def lich(api: true, webui: true, enabled: true, form: :SettingsForm)
+    stub_const('Lich::API', Module.new { define_singleton_method(:webui_page) { nil } }) if api
+    stub_const('Lich::API', Module.new) unless api
+    return hide_const('Lich::WebUI') unless webui
+
+    stub_const('Lich::WebUI', Module.new { define_singleton_method(:presentation_enabled?) { enabled } })
+    stub_const("Lich::WebUI::#{form}", Class.new) if form
+  end
+
   describe '.available?' do
     it 'is false outside Lich' do
       hide_const('Lich')
       expect(described_class.available?).to be(false)
     end
 
-    it 'needs the WebUI on and the named form' do
-      webui = Module.new { def self.presentation_enabled? = true }
-      stub_const('Lich::WebUI', webui)
-      stub_const('Lich::WebUI::SettingsForm', Class.new)
+    it 'needs a 5.28 Lich, its windows on, and the named form' do
+      lich
       expect(described_class.available?(:SettingsForm)).to be(true)
       expect(described_class.available?(:ListSettingsForm)).to be(false)
+    end
+
+    it 'is false on 5.26 or 5.27 though another script loaded their WebUI, windows on' do
+      lich(api: false)
+      expect(described_class.available?).to be(false)
     end
   end
 
   describe '.missing_window' do
-    def webui(enabled:, form: true)
-      stub_const('Lich::WebUI', Module.new { define_singleton_method(:presentation_enabled?) { enabled } })
-      stub_const('Lich::WebUI::SettingsForm', Class.new) if form
-    end
-
-    it 'is the Lich on one older than 5.26.0, which has the WebUI and never turns it on' do
-      stub_const('LICH_VERSION', '5.25.0')
-      webui(enabled: false)
+    it 'is the Lich on one older than 5.28.0, with or without an older WebUI loaded' do
+      lich(api: false)
       expect(described_class.missing_window).to eq(:lich)
-    end
-
-    it 'is the Lich when the version is not known or the form is not there' do
-      hide_const('LICH_VERSION')
-      webui(enabled: false)
+      lich(api: false, enabled: false)
       expect(described_class.missing_window).to eq(:lich)
-      stub_const('LICH_VERSION', '5.26.0')
-      expect(described_class.missing_window(:ListSettingsForm)).to eq(:lich)
+      lich(api: false, webui: false)
+      expect(described_class.missing_window).to eq(:lich)
       hide_const('Lich')
       expect(described_class.missing_window).to eq(:lich)
     end
 
-    it 'is --no-gui on 5.26.0 or later with its windows off' do
-      stub_const('LICH_VERSION', '5.26.0')
-      webui(enabled: false)
-      expect(described_class.missing_window).to eq(:no_gui)
-      stub_const('LICH_VERSION', '5.27.1')
+    it 'is the Lich when the form is not there' do
+      lich(enabled: false)
+      expect(described_class.missing_window(:ListSettingsForm)).to eq(:lich)
+    end
+
+    it 'is --no-gui on 5.28 with its windows off, its betas too (no version compare)' do
+      stub_const('LICH_VERSION', '5.28.0-beta.2')
+      lich(enabled: false)
       expect(described_class.missing_window).to eq(:no_gui)
     end
 
     it 'is nothing when a window can open' do
-      stub_const('LICH_VERSION', '5.26.0')
-      webui(enabled: true)
+      lich
       expect(described_class.missing_window).to be_nil
     end
   end

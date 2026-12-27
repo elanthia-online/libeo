@@ -8,17 +8,37 @@ module EO
   module Hands
     module_function
 
+    # The game's own line for what the hands hold. A scripted weapon, shield
+    # or sheath has its own message for READY, STORE or a stow, which no
+    # list of words can keep up with; this line comes with every one. It is
+    # a line of tags only: one per hand that changed, with others (the
+    # encumbrance dialog, roundtime, indicators) before or after it. So,
+    # like WAIT, it is anchored at the start of the line with nothing but
+    # tags ahead of the hand's: room text is never only tags. Seen only
+    # where the tags are read (EO.command).
+    #   <right exist="123" noun="targe">steel targe</right><dialogData id='encum'>...
+    #   <dialogData id='encum'>...</dialogData><right>Empty</right>...
+    HAND_TAG = %r{<(?:left|right)(?: exist="-?\d+" noun="[^"]*")?>[^<]*</(?:left|right)>}
+    TAGS = /(?:#{HAND_TAG}|<[^>]+>)*?/
+    # A hand took something.
+    TOOK = %r{^#{TAGS}<(?:left|right) exist="-?\d+" noun="[^"]*">[^<]*</(?:left|right)>}
+    # A hand was left empty.
+    EMPTIED = %r{^#{TAGS}<(?:left|right)>Empty</(?:left|right)>}
+    # Where a hand's answer ends: at the hands' line, or else the prompt.
+    HAND_DONE = /<prompt|^#{TAGS}#{HAND_TAG}/
+
     GET = Regexp.union(
       /^You (?:shield the opening of .*? from view as you |discreetly |carefully |deftly |slowly |quickly )?(?:remove|pick up|draw|equip|grab|reach|slip|tuck|retrieve|already have|unsheathe|detach|swap|sling|withdraw)/,
       /^With subtle movements, you sneak a hand/, /^Get what\?$/, /^Why don't you leave some for others\?$/,
       /^You need a free hand/, /^You already have that/, /Reaching over your shoulder/, /^As you draw/,
-      /^Ribbons of.*?light/, /^You are already holding/
+      /^Ribbons of.*?light/, /^You are already holding/, TOOK
     )
     PUT = Regexp.union(
       /You/, /Spreading your wings/, /I could not find what you were referring to/, /Draping the/,
       /Heedful of your surroundings/, /won't fit/, /crumbles? and decays? away/, /crumbles? into a pile of dust/,
       /That is not yours/, /Hey, that belongs to/, /Get what/, /Reaching over your shoulder/, /An ethereal.*?light swirls/,
-      /As you move to put away your (?:<a exist="\d+" noun="\w+">[^<]+<\/a>|[\w-]+), it reverts to its normal state\./
+      /As you move to put away your (?:<a exist="\d+" noun="\w+">[^<]+<\/a>|[\w-]+), it reverts to its normal state\./,
+      EMPTIED
     )
     MISSING = /Get what|I could not find what you were referring to/
     OVERLOADED = /You are unable to handle the additional load/
@@ -139,11 +159,11 @@ module EO
       held = holding?(item)
       floor = !held && on_floor?(item)
       5.times do
-        lines = EO.command("_drag ##{item.id} ##{bag.id}", PUT)
+        lines = EO.command("_drag ##{item.id} ##{bag.id}", PUT, end_pattern: HAND_DONE)
         if lines.any? { |l| l =~ /You can't.*?It's closed!/ }
           on_closed&.call(bag)
           EO.result("open ##{bag.id}", Containers::OPEN)
-          lines = EO.command("_drag ##{item.id} ##{bag.id}", PUT)
+          lines = EO.command("_drag ##{item.id} ##{bag.id}", PUT, end_pattern: HAND_DONE)
         end
         return :not_yours if lines.any? { |l| l =~ /Hey, that belongs to/ }
         return :gone if lines.any? { |l| l =~ /You are unable to handle|That is not yours|Get what|I could not find what you were referring/ }
@@ -202,7 +222,9 @@ module EO
         Containers.ensure_open(ReadyList.ready_list[:secondary_sheath])
       end
       10.times do
-        EO.result("store #{ready_word(key)}", PUT)
+        EO.command("store #{ready_word(key)}", PUT, timeout: 3, end_pattern: HAND_DONE)
+        return true unless holding?(item)
+
         sleep 0.2
         return true unless holding?(item)
       end
@@ -217,7 +239,9 @@ module EO
     def ready(key, item)
       return true if ReadyList.ready_list[key.to_sym].nil?
       10.times do
-        EO.result("ready #{ready_word(key)}", GET)
+        EO.command("ready #{ready_word(key)}", GET, timeout: 3, end_pattern: HAND_DONE)
+        return true if holding?(item)
+
         sleep 0.2
         return true if holding?(item)
       end

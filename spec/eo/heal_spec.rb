@@ -141,6 +141,59 @@ RSpec.describe EO::Herbs::Heal do
       allow(EO).to receive(:result).and_return("Why don't you leave some for others?")
       expect(described_class.dose(sack: sack, policy: policy).first).to eq(:enough)
     end
+
+    # ;eherbs in <container> with buying on: the herbsack before the herbalist.
+    describe 'with the own herbsack to fall back on' do
+      let(:herbsack) { double('herbsack', contents: { all: [acantha] }) }
+      let(:buying) { described_class::Policy.new(buy_missing: true) }
+      let(:bought) { [] }
+      let(:buy) { ->(type) { bought << type && nil } }
+
+      before do
+        wounds << 'blood'
+        allow(described_class).to receive(:find) { |held, *| held[:all].first }
+        allow(herbsack).to receive(:take).and_return(false)
+        allow(EO).to receive(:result).and_return('You take a bite of your acantha leaf.')
+      end
+
+      it 'takes the herb from the herbsack, not the herbalist, and notes where it came from' do
+        from = {}
+        expect(described_class.dose(sack: sack, policy: buying, buy: buy, fallback: herbsack, from: from)).to eq([:dosed, 'blood'])
+        expect(herbsack).to have_received(:take).with(acantha)
+        expect(bought).to be_empty
+        expect(from).to eq('7' => herbsack)
+      end
+
+      it 'buys when the herbsack has none either' do
+        allow(herbsack).to receive(:contents).and_return({ all: [] })
+        described_class.dose(sack: sack, policy: buying, buy: buy, fallback: herbsack)
+        expect(bought).to eq(['blood'])
+      end
+
+      it 'does not look in the herbsack when nothing would be bought' do
+        expect(described_class.dose(sack: sack, policy: policy, buy: buy, fallback: herbsack)).to eq([:missing, 'blood'])
+        expect(herbsack).not_to have_received(:take)
+      end
+
+      it 'eats a herbsack herb from the hand under no_get, where the named container is eaten from' do
+        no_get = described_class::Policy.new(buy_missing: true, no_get: true)
+        described_class.dose(sack: sack, policy: no_get, buy: buy, fallback: herbsack)
+        expect(EO).to have_received(:result).with('eat my leaf', anything)
+      end
+
+      it 'puts a herbsack herb back in the herbsack before the next' do
+        stub_const('GameObj', Module.new do
+          define_singleton_method(:right_hand) { Struct.new(:id, :name, :noun).new('7', 'some acantha leaf', 'leaf') }
+          define_singleton_method(:left_hand) { Struct.new(:id, :name, :noun).new(nil, 'Empty', nil) }
+        end)
+        wounds.replace(['minor head wound'])
+        allow(herbsack).to receive(:put_back)
+        allow(sack).to receive(:put_back)
+        described_class.dose(sack: sack, policy: buying, used: ['7'], from: { '7' => herbsack })
+        expect(herbsack).to have_received(:put_back)
+        expect(sack).not_to have_received(:put_back)
+      end
+    end
   end
 
   describe '.use' do

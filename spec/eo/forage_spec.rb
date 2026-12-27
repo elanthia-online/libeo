@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'eo_helper'
+require_relative 'game_text_helper'
 require_relative '../../scripts/eo/guild/tables'
 require_relative '../../scripts/eo/guild/forage'
 
@@ -128,5 +129,37 @@ RSpec.describe EO::Guild::Forage do
         expect(forage(line)).to eq(:not_here)
       end
     end
+  end
+end
+
+RSpec.describe EO::Guild::Forage, '.give' do
+  let(:herb) { Struct.new(:id, :name).new('5', 'some acantha leaf') }
+  let(:sent) { [] }
+
+  before do
+    stub_const('EO::Guild::NPCs', Module.new { define_singleton_method(:find) { |*| Struct.new(:id).new('9') } })
+    stub_const('EO::Guild::Taskmaster', Module.new { define_singleton_method(:changed?) { |*| true } })
+    %i[herbalist_room empty_hands fill_hands checkbounty].each { |name| allow(described_class).to receive(name) }
+    allow(EO).to receive(:go2)
+    allow(EO).to receive(:settle)
+    allow(EO).to receive(:command) { |cmd, regex, **opts| sent << [cmd, regex, opts]; [] }
+  end
+
+  # A scripted herb container answers in words of its own; the hands line
+  # ends the wait for it, and three seconds at the most.
+  it 'takes up and puts back a refused herb, waiting at most 3 seconds for the hands line' do
+    allow(EO).to receive(:result) { |cmd, *| sent << [cmd]; 'That looks like it has been partially used up.' }
+    allow(described_class).to receive_messages(checkright: 'leaf', checkleft: nil)
+    described_class.give([herb], 'Landing')
+    capped = { timeout: 3, end_pattern: EO::Hands::HAND_DONE }
+    expect(sent).to eq([['_drag #5 right', EO::Guild::Tables::GET_RESULT, capped], ['give #5 to #9'],
+                        ['stow #5', EO::Guild::Tables::PUT_RESULT, capped]])
+  end
+
+  it 'takes the hands line for the answer to a drag and a stow' do
+    took = GameText.line('hands', '<right exist="235206796" noun="baselard">gleaming steel baselard</right><dialogData')
+    emptied = GameText.line('hands', "<right>Empty</right><dialogData id='encum'>")
+    expect(took).to match(EO::Guild::Tables::GET_RESULT)
+    expect(emptied).to match(EO::Guild::Tables::PUT_RESULT)
   end
 end

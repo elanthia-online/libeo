@@ -28,6 +28,8 @@ RSpec.describe 'eloot Inventory.single_drag' do
   let(:tags) { [] }
   let(:hands) { [] }
   let(:handled) { [] }
+  # ingots a counted sell_exclude ("2 gold ingot") keeps
+  let(:kept) { [] }
   let(:inventory) do
     spec = self
     mod = Module.new
@@ -39,6 +41,8 @@ RSpec.describe 'eloot Inventory.single_drag' do
     elo.define_singleton_method(:refuse_room_operation!) { |what| log << [:refuse, what] }
     elo.define_singleton_method(:in_hand?) { |_obj| held.first }
     elo.define_singleton_method(:reset_disk_full) { log << :reset_disk_full }
+    keeps = kept
+    elo.define_singleton_method(:counted_sell_excluded?) { |obj| keeps.include?(obj) }
     store = Struct.new(:observed) { def observe(snapshot) = (self.observed = snapshot; nil) }.new(:weights)
     data = Struct.new(:sacks_full, :stow).new({ 'bag' => ['x'], 'bag2' => ['y'] }, store)
     elo.define_singleton_method(:data) { data }
@@ -51,7 +55,10 @@ RSpec.describe 'eloot Inventory.single_drag' do
       define_singleton_method(:left_hand) { spec.hands[1] || Struct.new(:name).new('Empty') }
     end)
     ingots = handled
-    mod.const_set(:Sell, Module.new { define_singleton_method(:handle_ingot) { |ingot| ingots << ingot; :handled } })
+    mod.const_set(:Sell, Module.new do
+      define_singleton_method(:handle_ingot) { |ingot| ingots << ingot; :handled }
+      define_singleton_method(:protect_keep_counts) { |*| nil }
+    end)
     script = Struct.new(:name, :vars) { define_method(:pause) { log << :pause; nil } }.new('eloot', ['x'])
     mod.const_set(:Script, Module.new { define_singleton_method(:current) { script } })
     mod.define_singleton_method(:exit) { raise SystemExit }
@@ -122,6 +129,17 @@ RSpec.describe 'eloot Inventory.single_drag' do
       expect(inventory.single_drag(item)).to eq(:handled)
       expect(handled).to eq([ingot])
       expect(events).not_to include(:pause)
+    end
+
+    it 'pauses for a gold ingot a counted sell_exclude keeps, even at a locksmith' do
+      ingot = thing.new('5', 'gold ingot')
+      hands << ingot
+      kept << ingot
+      tags << 'locksmith'
+      answers.push(:stored)
+      inventory.single_drag(item)
+      expect(handled).to be_empty
+      expect(events).to include(:pause)
     end
 
     it 'pauses for a gold ingot away from a locksmith' do

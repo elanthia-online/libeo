@@ -39,11 +39,11 @@ RSpec.describe 'ewander command dispatch' do
   end
 
   it 'finds the dispatcher' do
-    expect(branches.size).to eq(8)
+    expect(branches.size).to eq(7)
   end
 
   {
-    ''                  => 'Loops.wander_any_target',
+    ''                  => 'wander(args.drop(1))',
     'help'              => 'show_help',
     'HELP'              => 'show_help',
     'add'               => 'add_boundary(script)',
@@ -58,15 +58,48 @@ RSpec.describe 'ewander command dispatch' do
     'list'              => 'show_list',
     'clear'             => 'clear_all',
     # creature names that start with or contain a command word
-    'adder'             => 'Loops.wander_named_targets(script)',
-    'delver'            => 'Loops.wander_named_targets(script)',
-    'remnant'           => 'Loops.wander_named_targets(script)',
-    'troll list'        => 'Loops.wander_named_targets(script)',
-    'kobold clear help' => 'Loops.wander_named_targets(script)',
-    'helper'            => 'Loops.wander_named_targets(script)'
+    'adder'             => 'wander(args.drop(1))',
+    'delver'            => 'wander(args.drop(1))',
+    'remnant'           => 'wander(args.drop(1))',
+    'troll list'        => 'wander(args.drop(1))',
+    'kobold clear help' => 'wander(args.drop(1))',
+    'helper'            => 'wander(args.drop(1))',
+    '--compass'         => 'wander(args.drop(1))',
+    '--compass kobold'  => 'wander(args.drop(1))'
   }.each do |line, branch|
     it "sends #{line.inspect} to #{branch}" do
       expect(reached(line)).to eq(branch)
     end
+  end
+end
+
+RSpec.describe 'ewander CLI.wander' do
+  require_relative '../lic_source'
+
+  let(:calls) { [] }
+
+  def run(*words)
+    log = calls
+    mod = LicSource.module_with('ewander.lic', :wander, within: 'CLI')
+    mod.send(:module_function, :wander) # CLI is module_function
+    mod.const_set(:Movement, Module.new { define_singleton_method(:clear_stuck) { log << :clear_stuck } })
+    mod.const_set(:Loops, Module.new do
+      define_singleton_method(:wander_any_target) { |compass:| log << [:any, compass] }
+      define_singleton_method(:wander_named_targets) { |names, compass:| log << [:named, names, compass] }
+    end)
+    mod.wander(words)
+    calls
+  end
+
+  it 'wanders for any target, by compass moves only with --compass' do
+    expect(run).to eq([:clear_stuck, [:any, false]])
+    calls.clear
+    expect(run('--compass')).to eq([:clear_stuck, [:any, true]])
+  end
+
+  it 'takes --compass anywhere among the names, in any case, and not as a name' do
+    expect(run('kobold', '--COMPASS', 'troll')).to eq([:clear_stuck, [:named, %w[kobold troll], true]])
+    calls.clear
+    expect(run('kobold')).to eq([:clear_stuck, [:named, %w[kobold], false]])
   end
 end

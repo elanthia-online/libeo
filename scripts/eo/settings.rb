@@ -15,13 +15,23 @@ module EO
     # @param form [Symbol] the Lich::WebUI form class the window is built on
     # @return [Boolean] whether Lich can open a WebUI window with that form
     def self.available?(form = :SettingsForm)
-      defined?(Lich::WebUI) && Lich::WebUI.respond_to?(:presentation_enabled?) && Lich::WebUI.presentation_enabled? &&
-        Lich::WebUI.const_defined?(form, false) ? true : false
+      webui_lich? && defined?(Lich::WebUI) && Lich::WebUI.respond_to?(:presentation_enabled?) &&
+        Lich::WebUI.presentation_enabled? && Lich::WebUI.const_defined?(form, false) ? true : false
     end
 
-    # The Lich that first opens WebUI windows. Earlier ones carry the WebUI's
-    # code and never switch it on.
-    WEBUI_LICH = '5.26.0'
+    # Whether this is a Lich the setup windows are written for (WEBUI_LICH or
+    # later, its betas included). Lich loads Lich::API.webui_page at boot from
+    # 5.28.0, whether or not its windows are on; 5.26 and 5.27 carry an older
+    # WebUI, which another script can load, so Lich::WebUI alone does not tell.
+    #
+    # @return [Boolean]
+    def self.webui_lich?
+      defined?(Lich::API) && Lich::API.respond_to?(:webui_page) ? true : false
+    end
+
+    # The Lich the setup windows are written for, which rolls out the WebUI.
+    # Earlier ones carry an older WebUI, or none.
+    WEBUI_LICH = '5.28.0'
 
     # Why Lich cannot open a setup window, for what a script tells the player.
     #
@@ -32,8 +42,7 @@ module EO
     def self.missing_window(form = :SettingsForm)
       return nil if available?(form)
 
-      old = !defined?(LICH_VERSION) || Gem::Version.new(LICH_VERSION) < Gem::Version.new(WEBUI_LICH)
-      old || !(defined?(Lich::WebUI) && Lich::WebUI.const_defined?(form, false)) ? :lich : :no_gui
+      webui_lich? && defined?(Lich::WebUI) && Lich::WebUI.const_defined?(form, false) ? :no_gui : :lich
     end
 
     # The character's profile file for a script: <data>/<game>/<character>/<script>.yaml.

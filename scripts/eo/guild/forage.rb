@@ -359,10 +359,10 @@ module EO
         before = checkbounty
         herbs.each do |h|
           before = checkbounty
-          EO.result("_drag ##{h.id} right", Tables::GET_RESULT)
+          EO.command("_drag ##{h.id} right", Tables::GET_RESULT, timeout: 3, end_pattern: Hands::HAND_DONE)
           res = EO.result("give ##{h.id} to ##{herbalist.id}", GIVE_RESULT)
           next if res =~ /perfect/
-          EO.result("stow ##{h.id}", Tables::PUT_RESULT) if checkleft || checkright
+          EO.command("stow ##{h.id}", Tables::PUT_RESULT, timeout: 3, end_pattern: Hands::HAND_DONE) if checkleft || checkright
           break unless past_refusals
         end
         fill_hands

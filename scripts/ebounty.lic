@@ -9,11 +9,20 @@
   contributors: Deysh, Nisugi, Tysong, Rinualdo
           game: Gemstone
           tags: bounty, adventure's guild, advguild, bounties
-      required: Lich >= 5.26.0
-       version: 2.0.3
+      required: Lich >= 5.28.0
+       version: 2.0.6
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v2.0.6 (2026-12-26)
+    - fix: ebounty runs on Lich 5.22.0 and later; only setup needs 5.28.0. It stopped at start on any Lich
+      older than its header floor (5.26.0, then 5.28.0). As upstream's fixed startup floor
+  v2.0.5 (2026-12-26)
+    - change: the setup window needs Lich 5.28.0, the Lich that rolls out the WebUI (5.26.0 before); on
+      5.26 or 5.27 setup says to update Lich, as upstream does. Needs libeo 0.65.17
+  v2.0.4 (2026-12-26)
+    - fix: "Get new bounty before quitting" no longer keeps an escort to a city you did not select
+      (as upstream 1.12.10). Needs libeo 0.65.12
   v2.0.3 (2026-11-30)
     - fix: ;ebounty setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window while
       Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
@@ -268,9 +277,11 @@ rescue LoadError => e
   Lich::Messaging.msg('error', "ebounty needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
   exit
 end
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
-EO.require('0.65.3')
-Script.require_lich_version!
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
+EO.require('0.65.17')
+# Floor for the command line (libeo needs 5.22.0); only ebounty setup needs the
+# header's 5.28.0 (WebUI), and says so itself.
+Script.require_lich_version!('5.22.0')
 
 require 'yaml'
 require 'terminal-table'
@@ -310,7 +321,7 @@ module EBounty
   def self.settings_cli_notice
     case EO::Settings.missing_window(:ListSettingsForm)
     when :lich
-      EBounty.msg("info", " Setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich.")
+      EBounty.msg("info", " Setup needs Lich 5.28.0 or later (Lich's WebUI). Please update Lich.")
     when :no_gui
       EBounty.msg("info", " There is no setup window while Lich runs with --no-gui.")
     else
@@ -522,7 +533,8 @@ module EBounty
                               herb_exclude: st[:herb_exclude], gem_exclude: st[:gem_exclude],
                               location_exclude: st[:location_exclude], remove_heirloom: st[:remove_heirloom],
                               use_boosts: st[:use_boosts], boost_type: st[:boost_type],
-                              use_vouchers: st[:use_vouchers], extra_skin: st[:extra_skin].to_i)
+                              use_vouchers: st[:use_vouchers], extra_skin: st[:extra_skin].to_i,
+                              escort_types: st[:escort_types])
   end
 
   # Where the library gives up (an NPC or the taskmaster not found, an unmapped

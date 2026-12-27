@@ -36,7 +36,7 @@ RSpec.describe EO::Loot::Hooks do
     log = { sent: [], said: [], saved: 0, opened: [] }
     queue = answers.dup
     issue = Module.new
-    issue.define_singleton_method(:issue_command) { |cmd, _re, **opts| log[:sent] << [cmd, opts.slice(:silent, :quiet)]; queue.shift || [] }
+    issue.define_singleton_method(:issue_command) { |cmd, _re, *_end, **opts| log[:sent] << [cmd, opts.slice(:silent, :quiet)]; queue.shift || [] }
     stub_const('Lich::Util', issue)
     timeout = ->(cmd, _t, _re) { log[:sent] << [cmd, {}]; queue.shift }
     allow(EO).to receive(:settle) { log[:sent] << [:settle, {}] }
