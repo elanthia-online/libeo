@@ -8,7 +8,7 @@ its own settings, command line and flow.
 
 The library needs Lich 5.22.0 or later. A script may need a newer one, and
 says which in its header: the scripts whose setup is a WebUI window (eloot,
-ebounty, ewaggle, eherbs, ecleanse) ask for Lich 5.26.0.
+ebounty, ewaggle, eherbs, ecleanse) ask for Lich 5.28.0.
 
 **API docs:** https://elanthia-online.github.io/libeo/
 
@@ -44,8 +44,8 @@ files a newer version no longer has.
 
 ```ruby
 Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.16')
-EO.require('0.65.16')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
+EO.require('0.65.17')
 ```
 
 `Script.loadlib` loads libeo once a session and never again, so the second

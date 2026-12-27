@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.16')
-    EO.require('0.65.16')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
+    EO.require('0.65.17')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.16
+       version: 0.65.17
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.17 (2026-12-26)
+    - change: EO::Settings::WEBUI_LICH is 5.28.0, the Lich that rolls out the WebUI. available? and
+      missing_window go by Lich::API.webui_page, which Lich loads at boot from 5.28.0 (its betas too), not
+      by the version: 5.26 and 5.27 carry an older WebUI that another script can load, and then a setup
+      window opened on it. EO::Settings.webui_lich?, new
   v0.65.16 (2026-12-26)
     - feature: EO.compass_move?(way) and EO.wander(..., compass: true), with EO::Wander.step passing it on:
       a step only by a compass move, up, down or out, never a door, gate or elevator; a scripted exit (an

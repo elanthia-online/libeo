@@ -13,8 +13,11 @@
       contributors: Tillmen, Tysong, Doug, Rinualdo, Xanlin, Deysh
               game: Gemstone
               tags: healing, herbs
-          requires: Lich >= 5.26.0
-           version: 3.0.6
+          requires: Lich >= 5.28.0
+           version: 3.0.7
+  3.0.7 (2026-12-26)
+    - change: the setup window needs Lich 5.28.0, the Lich that rolls out the WebUI (5.26.0 before); on
+      5.26 or 5.27 setup says to update Lich, as upstream does. Needs libeo 0.65.17
   3.0.6 (2026-12-26)
     - fix: ;eherbs in <container> (and on, under, behind) going straight to the herbalist when that
       container lacks a herb and buying missing herbs is on; it now uses the herb from your herbsack
@@ -203,8 +206,8 @@ rescue LoadError => e
   Lich::Messaging.msg('error', "eherbs needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
   exit
 end
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.15')
-EO.require('0.65.15')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
+EO.require('0.65.17')
 
 module EHerbs
   @@data ||= nil
@@ -1553,7 +1556,7 @@ module EHerbs
     exit
   elsif Script.current.vars[1] == 'setup'
     if EO::Settings.missing_window == :lich
-      respond %q( EHerbs setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;eherbs help).)
+      respond %q( EHerbs setup needs Lich 5.28.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;eherbs help).)
     elsif !Setup.available?
       respond %q( EHerbs setup has no window while Lich runs with --no-gui; the command-line options still work (;eherbs help).)
     else
