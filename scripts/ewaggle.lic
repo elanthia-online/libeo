@@ -129,7 +129,7 @@ end
 Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
 EO.require('0.65.17')
 # Floor for the command line (libeo's casting needs 5.22.0); only ;ewaggle setup
-# needs the header's 5.26.0 (WebUI).
+# needs the header's 5.28.0 (WebUI).
 Script.require_lich_version!('5.22.0')
 
 =begin

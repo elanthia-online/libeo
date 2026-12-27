@@ -15,10 +15,13 @@
               game: Gemstone
               tags: loot
           required: Lich >= 5.28.0
-           version: 3.0.6
+           version: 3.0.7
 
   Improvements:
   Major_change.feature_addition.bugfix
+  v3.0.7 (2026-12-26)
+    - fix: eloot runs on Lich 5.22.0 and later; only setup needs 5.28.0. It stopped at start on any Lich
+      older than its header floor (5.26.0, then 5.28.0). As upstream's fixed startup floor
   v3.0.6 (2026-12-26)
     - change: the setup window needs Lich 5.28.0, the Lich that rolls out the WebUI (5.26.0 before); on
       5.26 or 5.27 setup says to update Lich, as upstream does. Needs libeo 0.65.17
@@ -456,7 +459,9 @@ rescue LoadError => e
 end
 Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
 EO.require('0.65.17')
-Script.require_lich_version!
+# Floor for the command line (libeo needs 5.22.0); only eloot setup needs the
+# header's 5.28.0 (WebUI), and says so itself.
+Script.require_lich_version!('5.22.0')
 
 require 'yaml'
 require 'terminal-table'

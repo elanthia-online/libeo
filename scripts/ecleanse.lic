@@ -237,7 +237,7 @@ rescue LoadError => e
 end
 Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
 EO.require('0.65.17')
-# The header asks Lich 5.26.0 for the setup window; the command line runs on 5.22.0
+# The header asks Lich 5.28.0 for the setup window; the command line runs on 5.22.0
 Script.require_lich_version!('5.22.0')
 
 require 'yaml'
