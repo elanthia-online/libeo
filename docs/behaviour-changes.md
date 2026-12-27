@@ -28,7 +28,7 @@ has today: see the next section for what differs from that. #72 brought in
 the commits those PRs gained after the copy, and the commits after it brought in
 what main and the five pull requests gained up to 2026-12-27 (eloot 2.15.0 to
 2.15.2, ebounty 1.12.10 and 1.12.11, eherbs 2.2.2, ewander 2.1.0, and the pull
-requests' Lich 5.28.0 floor, fixed startup floor and setup fixes). The library is libeo 0.65.17. Its own PRs
+requests' Lich 5.28.0 floor, fixed startup floor and setup fixes). The library is libeo 0.65.18. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 

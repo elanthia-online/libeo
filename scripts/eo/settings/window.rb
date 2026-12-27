@@ -1,47 +1,10 @@
 # frozen_string_literal: true
 
-# EO::Settings: the setup window's shared parts: the ListSettingsForm
-# fix, the plain window's footer, the controls and ListForm.
+# EO::Settings: the setup window's shared parts: the plain window's footer,
+# the controls and ListForm.
 
 module EO
   module Settings
-    # ListSettingsForm keys rows by position and seeds each viewer's table
-    # selection only once, so after Add or Delete the window would keep
-    # highlighting a row the form no longer has selected (and Delete would do
-    # nothing). Clearing that viewer's selection keeps the two in step.
-    #
-    # @return [Class] a Lich::WebUI::ListSettingsForm subclass, one per loaded
-    #   WebUI; the form as Lich ships it when the methods it wraps are not there
-    def self.list_form
-      base = Lich::WebUI::ListSettingsForm
-      return base unless %i[render_field change_list].all? { |name| base.private_method_defined?(name) || base.method_defined?(name) }
-
-      (@list_forms ||= {})[base] ||= Class.new(base) do
-        private
-
-        def render_field(tree, field, refs, **overrides)
-          ref = super
-          lists = instance_variable_defined?(:@lists) ? @lists : nil
-          (@tables ||= {})[field[:key]] = ref if field.is_a?(Hash) && lists.respond_to?(:key?) && lists.key?(field[:key]) && ref.respond_to?(:cid)
-          ref
-        end
-
-        def change_list(key, action, event)
-          result = super
-          table = @tables&.[](key)
-          page = instance_variable_defined?(:@page) ? @page : nil
-          if table && page.respond_to?(:set) && event.respond_to?(:viewer_id)
-            begin
-              page.set(table.cid, :selected, [], viewer: event.viewer_id)
-            rescue Lich::WebUI::Error
-              # the window closed between the click and this handler; the list change already happened
-            end
-          end
-          result
-        end
-      end
-    end
-
     # The footer of a plain SettingsForm window (eherbs, ecleanse, ewaggle):
     # what closing does, Cancel, and Save & Close. Call it as
     # EO::Settings.footer from inside a layout block.
@@ -146,7 +109,7 @@ module EO
         @drafts = self.class::LISTS.to_h { |key| [key, Array(@settings[key]).dup] }
         @refs = {}
         @status = ''
-        @form = Settings.list_form.new(owner: @owner, id: self.class::PAGE_ID, title: title, values: @live, fields: fields,
+        @form = Lich::WebUI::ListSettingsForm.new(owner: @owner, id: self.class::PAGE_ID, title: title, values: @live, fields: fields,
                                        lists: self.class::LISTS.to_h { |key| [key, list_spec(key)] },
                                        normalize: ->(draft) { setup.normalize(draft) },
                                        layout: ->(ui, field, save) { setup.layout(ui, field, save) },

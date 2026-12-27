@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.17')
-    EO.require('0.65.17')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.18')
+    EO.require('0.65.18')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,13 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.17
+       version: 0.65.18
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.18 (2026-12-27)
+    - EO::Settings.list_form removed: Lich 5.28.0, which the setup windows need, clears a list's selection
+      after Add or Delete itself, so ebounty and eloot use Lich's ListSettingsForm as it ships
   v0.65.17 (2026-12-26)
     - change: EO::Settings::WEBUI_LICH is 5.28.0, the Lich that rolls out the WebUI. available? and
       missing_window go by Lich::API.webui_page, which Lich loads at boot from 5.28.0 (its betas too), not
