@@ -110,10 +110,10 @@ module EO
         @refs = {}
         @status = ''
         @form = Lich::WebUI::ListSettingsForm.new(owner: @owner, id: self.class::PAGE_ID, title: title, values: @live, fields: fields,
-                                       lists: self.class::LISTS.to_h { |key| [key, list_spec(key)] },
-                                       normalize: ->(draft) { setup.normalize(draft) },
-                                       layout: ->(ui, field, save) { setup.layout(ui, field, save) },
-                                       props: { size: [900, 820], viewport: true })
+                                                  lists: self.class::LISTS.to_h { |key| [key, list_spec(key)] },
+                                                  normalize: ->(draft) { setup.normalize(draft) },
+                                                  layout: ->(ui, field, save) { setup.layout(ui, field, save) },
+                                                  props: { size: [900, 820], viewport: true })
       end
 
       # The checkbox key for one value of a MEMBERS setting.

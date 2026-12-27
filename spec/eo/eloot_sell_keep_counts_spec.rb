@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'prism'
-require 'set'
 require_relative 'eo_helper'
 require_relative '../lic_source'
 require_relative '../../scripts/eo/loot'
