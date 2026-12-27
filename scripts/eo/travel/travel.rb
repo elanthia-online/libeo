@@ -100,16 +100,43 @@ module EO
     go2(here) if here && Room.current&.id != here
   end
 
+  # Moves a compass-only wander takes, with the short forms some map exits use.
+  COMPASS_MOVES = %w[
+    north northeast east southeast south southwest west northwest up down out
+    n ne e se s sw w nw u d o
+  ].freeze
+  # A map StringProc that makes a compass move, as "move 'north'; waitrt?"...
+  COMPASS_PROC = /\b(?:move|fput)[\s(]*(['"])(?:#{COMPASS_MOVES.join('|')})\1/
+  # ...unless it also does one of these: other kinds of movement, waiting for
+  # a boat, an elevator cab or the mana for a disk ride, or working out its
+  # direction at run time. Not "cast": some icy trails cast to avoid slipping.
+  NOT_COMPASS_PROC = /\b(?:go|climb|swim|crawl|pedal|waitfor|wait_until|get|rand|dirs)\b/
+
+  # Whether a map exit is a compass move (or up, down, out): no doors,
+  # gates or elevators. A scripted exit (an icy trail) is judged by its
+  # source.
+  #
+  # @param way [String, StringProc] a Room#wayto value
+  # @return [Boolean]
+  def self.compass_move?(way)
+    return COMPASS_MOVES.include?(way.strip.downcase) if way.is_a?(String)
+    return false unless way.respond_to?(:_dump)
+
+    way._dump.match?(COMPASS_PROC) && !way._dump.match?(NOT_COMPASS_PROC)
+  end
+
   # One step to a neighbouring room not yet visited, else the least
   # recently visited one, never across +avoid+.
   #
   # @param visited [Array<String>] room ids, most recent last; updated
   # @param avoid [Array<String>] room ids not to step into
+  # @param compass [Boolean] only by compass moves, up, down and out (compass_move?)
   # @return [Boolean] whether a step was taken
-  def self.wander(visited, avoid: [])
+  def self.wander(visited, avoid: [], compass: false)
     room = Room.current
     return false if room.nil?
     options = room.wayto.keys - avoid
+    options.select! { |id| compass_move?(room.wayto[id]) } if compass
     # a map's scripted edge is a StringProc, which is not a Proc to is_a?
     options.delete_if { |id| room.timeto[id].respond_to?(:call) && room.timeto[id].call.nil? }
     fresh = options.reject { |r| visited.include?(r) }

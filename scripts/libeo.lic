@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.15')
-    EO.require('0.65.15')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.16')
+    EO.require('0.65.16')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.15
+       version: 0.65.16
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.16 (2026-12-26)
+    - feature: EO.compass_move?(way) and EO.wander(..., compass: true), with EO::Wander.step passing it on:
+      a step only by a compass move, up, down or out, never a door, gate or elevator; a scripted exit (an
+      icy trail) is judged by its source (as upstream ewander 2.1.0)
   v0.65.15 (2026-12-26)
     - feature: EO::Herbs::Heal.dose and .use take fallback:, the own herbsack, and from:. When the
       container in use lacks a type and it would be bought, the herbsack is looked in first; a herb from

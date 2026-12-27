@@ -111,3 +111,50 @@ RSpec.describe 'EO.wander' do
     EO.singleton_class.remove_method(:move)
   end
 end
+
+# ;ewander --compass: compass moves, up, down and out only. The scripted
+# exits are real ones from the GSIV map database (a StringProc answers its
+# source to _dump).
+RSpec.describe 'EO.compass_move?' do
+  def scripted(source) = Struct.new(:_dump).new(source)
+
+  it 'takes a compass move, up, down and out, in either form' do
+    %w[north NE southwest up d out o].each { |way| expect(EO.compass_move?(way)).to be(true) }
+  end
+
+  it 'does not take a door, a gate, a climb or a boat' do
+    ['go gate', 'climb ladder', 'pedal', 'swim north', 'northward'].each { |way| expect(EO.compass_move?(way)).to be(false) }
+  end
+
+  it 'takes a scripted compass move, an icy trail among them' do
+    expect(EO.compass_move?(scripted("move 'north'; waitrt?"))).to be(true)
+    expect(EO.compass_move?(scripted("if (UserVars.mapdb_ice_mode == 'wait') or ((UserVars.mapdb_ice_mode != 'run') and ((XMLData.encumbrance_value > 50) or ((Skills.survival < 50) and not Spell['Haste'].active?))); sleep 0.2; echo 'trying not to slip...'; sleep 4; end; move 'west'"))).to be(true)
+  end
+
+  it 'does not take a scripted exit that goes, swims or picks its way as it runs' do
+    ["fput 'unhide' if checkspell(916); move 'go gate'",
+     "if checkspell(112) then move 'northwest' else move 'swim northwest' end; waitrt?",
+     "move 'west'; move 'go annex'"].each { |source| expect(EO.compass_move?(scripted(source))).to be(false) }
+  end
+
+  it 'does not take a Proc with no source to read' do
+    expect(EO.compass_move?(-> {})).to be(false)
+  end
+end
+
+RSpec.describe 'EO.wander with compass:' do
+  it 'steps only by a compass move, and nowhere when the room has none' do
+    moved = []
+    room = Struct.new(:wayto, :timeto).new({ '2' => 'go door', '3' => 'east' }, {})
+    stub_const('Room', Class.new { define_singleton_method(:current) { nil } })
+    allow(Room).to receive(:current).and_return(room)
+    EO.define_singleton_method(:move) { |way| moved << way }
+
+    10.times { EO.wander([], compass: true) }
+    expect(moved.uniq).to eq(['east'])
+    room.wayto.delete('3')
+    expect(EO.wander([], compass: true)).to be(false)
+  ensure
+    EO.singleton_class.remove_method(:move)
+  end
+end

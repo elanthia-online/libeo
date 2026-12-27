@@ -44,9 +44,10 @@ RSpec.describe EO::Wander do
     it 'keeps out of the rooms it is told to avoid, outside the Confluence' do
       asked = []
       described_class.define_singleton_method(:checkroom) { '[Old Logging Road]' }
-      allow(EO).to receive(:wander) { |visited, avoid:| (asked << [visited, avoid]) && true }
+      allow(EO).to receive(:wander) { |visited, avoid:, compass:| (asked << [visited, avoid, compass]) && true }
       expect(described_class.step([1, 2], avoid: %w[7 9])).to be(true)
-      expect(asked).to eq([[[1, 2], %w[7 9]]])
+      expect(described_class.step([1, 2], avoid: %w[7 9], compass: true)).to be(true)
+      expect(asked).to eq([[[1, 2], %w[7 9], false], [[1, 2], %w[7 9], true]])
     ensure
       described_class.singleton_class.remove_method(:checkroom)
     end

@@ -20,13 +20,15 @@ module EO
     # @param visited [Array] room ids, most recent last; updated (the
     #   Confluence keeps its own in the same list)
     # @param avoid [Array<String>] room ids not to step into
+    # @param compass [Boolean] only by compass moves, up, down and out; the
+    #   Confluence's own walk takes only compass exits already
     # @return [Boolean] whether a step was taken
-    def step(visited, avoid: [])
+    def step(visited, avoid: [], compass: false)
       if checkroom == '[Elemental Confluence]'
         XMLData.game == 'GSIV' ? Confluence.mapped_step(visited) : Confluence.turning_step
         true
       else
-        EO.wander(visited, avoid: avoid)
+        EO.wander(visited, avoid: avoid, compass: compass)
       end
     end
 
