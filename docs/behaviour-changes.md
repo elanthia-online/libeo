@@ -13,19 +13,22 @@ run in the game.**
 
 | Script | Upstream | Here | PRs |
 |---|---|---|---|
-| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.4 | #52, #54, #65, #68, #72 |
-| ebounty | PR #2579 (2.0.0) | 2.0.3 | #51, #56, #72 |
-| ewaggle | PR #2580 (3.0.0) | 3.0.3 | #47, #55, #72 |
-| eherbs | PR #2587 (3.0.0) | 3.0.4 | #49, #59, #68, #72 |
-| ecleanse | PR #2588 (3.0.0) | 3.0.3 | #48, #58, #72 |
+| eloot | elanthia-online/scripts PR #2578 (3.0.0) | 3.0.7 | #52, #54, #65, #68, #72 |
+| ebounty | PR #2579 (2.0.0) | 2.0.6 | #51, #56, #72 |
+| ewaggle | PR #2580 (3.0.0) | 3.0.4 | #47, #55, #72 |
+| eherbs | PR #2587 (3.0.0) | 3.0.7 | #49, #59, #68, #72 |
+| ecleanse | PR #2588 (3.0.0) | 3.0.4 | #48, #58, #72 |
 | echild | main (1.20.4) | 1.23.5 | #45, #56 |
 | escortgo2 | main (1.0.5) | 1.3.1 | #46, #56 |
-| ewander | main (2.0.1) | 2.3.1 | #44, #57 |
+| ewander | main (2.1.0) | 2.4.0 | #44, #57 |
 
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.17. Its own PRs
+the commits those PRs gained after the copy, and the commits after it brought in
+what main and the five pull requests gained up to 2026-12-27 (eloot 2.15.0 to
+2.15.2, ebounty 1.12.10 and 1.12.11, eherbs 2.2.2, ewander 2.1.0, and the pull
+requests' Lich 5.28.0 floor, fixed startup floor and setup fixes). The library is libeo 0.65.17. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 
@@ -41,15 +44,15 @@ have them too.
 
 | Script | On main | Setup window | Lich floor |
 |---|---|---|---|
-| eloot | 2.14.4 | GTK on main; a Lich WebUI page here | 5.22.0 on main; 5.26.0 here, and it stops at start below that |
-| ebounty | 1.12.9 | GTK on main; a Lich WebUI page here | 5.19.0 on main; 5.26.0 here, and it stops at start below that |
-| ewaggle | 2.1.7 | GTK on main; a Lich WebUI page here | 5.9.0 on main; 5.26.0 here for the window, 5.22.0 checked at start |
-| eherbs | 2.2.1 | GTK on main; a Lich WebUI page here | 5.9.0 on main; 5.26.0 here for the window, nothing checked at start |
-| ecleanse | 2.3.7 | GTK on main; a Lich WebUI page here | 5.22.0 on main; 5.26.0 here for the window, 5.22.0 checked at start |
+| eloot | 2.15.2 | GTK on main; a Lich WebUI page here | 5.22.0 on main; 5.28.0 here for the window, 5.22.0 checked at start |
+| ebounty | 1.12.11 | GTK on main; a Lich WebUI page here | 5.19.0 on main; 5.28.0 here for the window, 5.22.0 checked at start |
+| ewaggle | 2.1.7 | GTK on main; a Lich WebUI page here | 5.9.0 on main; 5.28.0 here for the window, 5.22.0 checked at start |
+| eherbs | 2.2.2 | GTK on main; a Lich WebUI page here | 5.9.0 on main; 5.28.0 here for the window, nothing checked at start |
+| ecleanse | 2.3.7 | GTK on main; a Lich WebUI page here | 5.22.0 on main; 5.28.0 here for the window, 5.22.0 checked at start |
 
 There is no GTK window to fall back to: on a Lich that does not open the WebUI
 the settings are changed from the command line, where the script has one, or
-in its profile file. Every fix merged to main up to 2026-11-20 is in the copies
+in its profile file. Every fix merged to main up to 2026-12-27 is in the copies
 here.
 
 ## How to read the tables
@@ -82,7 +85,7 @@ Most rows trace back to one of eight things. They are worth reading first,
 because they are the design of the library and not accidents of the move.
 
 1. **libeo and the Lich floor.** libeo.lic, echild, escortgo2 and ewander say Lich 5.22.0
-   in their headers; the other five say 5.26.0 (below). Main's floors were 5.22.0 for eloot and ecleanse already, 5.19.0 for ebounty,
+   in their headers; the other five say 5.28.0 (below). Main's floors were 5.22.0 for eloot and ecleanse already, 5.19.0 for ebounty,
    5.11.0 for ewander, 5.9.0 for ewaggle and eherbs (eherbs under the key `requires:`, which
    Lich reads as it does `required:`), and none for echild and escortgo2. The header is read
    by Lich's updater, which holds back a script whose floor is above the running Lich. Only
@@ -90,10 +93,12 @@ because they are the design of the library and not accidents of the move.
    ewaggle and ecleanse do. eherbs, echild, escortgo2 and ewander do not, and libeo.lic
    does not when it loads, so on an older Lich nothing stops those four at start.
    With the WebUI PRs at 3.0.0 (ebounty 2.0.0), eloot, ebounty, ewaggle, eherbs and ecleanse
-   say 5.26.0, the Lich that opens the WebUI, as the pull requests do. Lich 5.25.0 already
-   has the WebUI classes these scripts use, but nothing in it turns the window on. eloot and ebounty stop below
-   it at start, as upstream's do; ewaggle and ecleanse check 5.22.0 at start, so their command
-   line runs on an older Lich; eherbs checks nothing.
+   say 5.28.0, the Lich that rolls out the WebUI, as the pull requests do. Lich 5.26 and 5.27
+   carry an older WebUI that another script can load, so the setup windows go by
+   `Lich::API.webui_page`, which only 5.28.0 loads at boot, and not by `Lich::WebUI`.
+   eloot, ebounty, ewaggle and ecleanse check 5.22.0 at start, so their command line runs on
+   an older Lich, as the pull requests' do since 2026-12-20 (upstream's ebounty checks
+   5.19.0); eherbs checks nothing.
 2. **One set of command helpers.** Each script had its own `get_command`,
    `get_res` and `wait_rt`, with its own retry rules. They are `EO.command`,
    `EO.result` and `EO.settle` now. A script's debug setting no longer shows or
@@ -147,12 +152,12 @@ These recur; the script tables do not repeat the detail.
 | The version string is `Script.version`: empty, with a "could not find script" line, when the file is not found by name | swap | #53, #54, #55, #56, #58 |
 | `EO.go2`: waits up to 30 s for another go2, runs up to three times until arrived, warns in an unmapped room | rule | #53 |
 | `EO.at?` also accepts "1234" and "u1234"; false, not an error, in an unknown room | rule | #53 |
+| READY, STORE and the guild's drags and stows end at the game's hands line (eloot 2.15.2, ebounty 1.12.11), which is matched only as a line of tags (`EO::Hands::TOOK`, `EMPTIED`): upstream's pattern takes a hand tag anywhere in a line, one quoted in room text included | rule | |
 | `EO::Settings.save_profile`: creates the directory, unwraps CharSettings proxies, keeps a frozen copy for other scripts | fix + feature | #39 |
 | An empty profile file falls back to defaults (not in eloot, whose own loader is upstream's) | fix | #39 |
 | A profile file that cannot be read (cut short, garbled) is moved to `<name>.bad` with a warning that names it, and the script starts on its defaults; a profile is written through a temporary file and renamed | feature | #63 |
 | `;<script> list` sorts a copy, not the live arrays | fix | #39 |
 | `;<script> settings`: errors reworded; a decimal value accepted | message + fix | #39 |
-| `;<script> setup` with no window to open, in eloot, ebounty, ewaggle, eherbs and ecleanse: on a Lich older than 5.26.0 it says setup needs Lich 5.26.0. The pull requests test for the WebUI's code, which Lich 5.25.0 has without ever turning it on, and so say there is no window "while Lich runs with --no-gui" | fix | |
 | The setup class removes its old instance methods on each run | fix | #54, #55, #56, #58, #59 |
 | `EO.stand` and `EO.kneel`: five tries, where scripts tried until it worked | rule | #29 |
 | `EO.command` and `EO.result` send a command again only for the whole line "...wait N seconds." (the command did not run), with or without the tags of a vitals or experience update the game sometimes puts in front of it. Upstream also did for any "Roundtime: N sec." line, which a command that ran leaves after it, and so could send an action twice. eloot's own `get_command`, which its looting still sends through, is upstream's and still does | fix | #64 |
@@ -274,7 +279,7 @@ now done in-process.
 
 | # | Change | Kind | PR |
 |---|---|---|---|
-| 1 | Lich minimum 5.19.0 -> 5.22.0, and 5.26.0 with 2.0.0 as the pull request; it stops at start below that | rule | #51, #72 |
+| 1 | Lich minimum 5.19.0 -> 5.22.0, and 5.28.0 for the window with 2.0.0 as the pull request; 5.22.0 is checked at start, where the pull request checks 5.19.0 | rule | #51, #72 |
 | 2 | `;ebounty settings` "recognized names" lists the profile's keys | message | #56 |
 | 3 | Typo "configurtion" fixed | message | #56 |
 | 4 | Unmapped-room message reworded | message | #56 |
@@ -320,7 +325,7 @@ the rows below are what differs in target handling and the cast passes.
 
 | # | Change | Kind | PR |
 |---|---|---|---|
-| 1 | Lich minimum 5.9.0 -> 5.22.0, and 5.26.0 in the header with 3.0.0 as the pull request (see row 17 for the check at start) | rule | #47, #72 |
+| 1 | Lich minimum 5.9.0 -> 5.22.0, and 5.28.0 in the header with 3.0.0 as the pull request (see row 17 for the check at start) | rule | #47, #72 |
 | 2 | Hindered casts give up after 3 tries; only `cast_stackable` looks for `:hindered`. A refreshable, solid or disk spell that was hindered three times is left uncast for the run, with no message | rule | #55 |
 | 3 | Mana bread for another target (the drop path) no longer passes `valid_spell?`, so an unknown 203 prints nothing; bread for oneself still does | rule | #55 |
 | 4 | Sonic spells on self with a nil setting fall through to a plain cast | rule | #55 |
@@ -389,7 +394,7 @@ The herb table is identical: all 247 entries match upstream by mechanical diff.
 | 41 | Deader on a living character prints "Healdown finished" and restores the hands | rule + message | #59 |
 | 42 | Deader and escort in-hand match by substring; free-hand messages reworded | message | #59 |
 | 43 | Healing a dead player ends on an unanswered pour or after 20 passes, saying so; bundling potions pours at most ten times and asks with a timeout (upstream repeated without end) | rule | #63 |
-| 44 | Lich minimum 5.9.0 -> 5.22.0, and 5.26.0 with 3.0.0 as upstream; nothing checks the version at start (see row 4) | rule | #49, #72 |
+| 44 | Lich minimum 5.9.0 -> 5.22.0, and 5.28.0 with 3.0.0 as upstream; nothing checks the version at start (see row 4) | rule | #49, #72 |
 | 45 | With no herbalist the map can reach (FWI counts only for a premium account or a set trinket), `stock` and `fill` stop before the bank and `--buy` heals from the sack; upstream withdrew silver and then failed to walk to the herbalist | fix | #68 |
 | 46 | Where to stock is the nearest herbalist's location, then the nearest town's; upstream went by the town only | rule | #59 |
 | 47 | `stock` reads the sack again (ANALYZE for a kit) on every run | rule | #59 |
