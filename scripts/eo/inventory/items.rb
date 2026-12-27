@@ -112,28 +112,40 @@ module EO
 
       DISINTEGRATES = %r{The <a exist="-?\d+" noun="([^"]+)">([^<]+)</a>\s+disintegrates}
 
+      # Added on every run, replacing the one already registered: the hook
+      # outlives the script, so skipping it would keep an older version's hook
+      # until the next login.
+      #
+      # The hook runs on the thread that parses game text, so it never waits
+      # for the disk: nothing is parsed, the room list included, until it
+      # returns. The room list naming a new disk can come before or after its
+      # message, so the hook notes one is on its way and takes it on whichever
+      # line first finds it listed. The note is kept here rather than in the
+      # hook, so a run that starts in between, and so replaces the hook, still
+      # takes the disk.
+      #
       # @param on_change [Proc] called with the disk GameObj or nil as it changes
       # @param current [Proc] the disk the script holds now, or nil: only that
       #   disk's own disintegration clears it (another's in the room does
       #   not), and a disk that arrives is taken only when none is held
       # @return [void]
       def watch(on_change, current:)
-        return if DownstreamHook.list.include?(HOOK)
         hook = proc do |server|
           case server
           when DISINTEGRATES
             held = current.call
-            on_change.call(nil) if held && held.noun.to_s == Regexp.last_match(1) && held.name.to_s == Regexp.last_match(2)
+            if held && held.noun.to_s == Regexp.last_match(1) && held.name.to_s == Regexp.last_match(2)
+              on_change.call(nil)
+              @expected = false
+            end
           when /Your <a exist="-?\d+" noun="[^"]+">[^<]+<\/a> arrives, following you dutifully\./
             on_change.call(mine) if current.call.nil? && !::Disk.mine.nil?
           when /A small circular container suddenly appears and floats rather serenely over to you\./
-            # this runs where the game's lines are read: a disk Lich does not
-            # know by now will not turn up while it waits here
-            5.times do
-              break unless ::Disk.mine.nil?
-              sleep 0.2
-            end
-            on_change.call(mine) unless ::Disk.mine.nil?
+            @expected = true
+          end
+          if @expected && !::Disk.mine.nil?
+            on_change.call(mine)
+            @expected = false
           end
           server
         end
