@@ -308,12 +308,50 @@ RSpec.describe EO::Stow do
         expect(moves).to be_empty
       end
 
-      it 'goes to another bag when the disk refuses the box' do
-        log = moves
-        allow(EO::Hands).to receive(:store) { |bag, box, **| log << [bag.id, box.id] && (bag.id == '60' ? :full : :stored) }
-        expect(stow.make_room(heavy, disk: disk)).to eq(sack)
-        expect(moves).to eq([%w[60 50], %w[3 51]])
-        expect(stow.room_in(sack)).to eq(60)
+      context 'when the disk refuses the box' do
+        let(:held) { [] }
+
+        # the game takes the box out of its bag before the disk refuses it,
+        # so a refused box is in a hand until it is put somewhere
+        before do
+          live = { '2' => sack, '3' => third, '50' => big, '60' => disk, '51' => obj.new(id: '51', name: 'iron crate', type: 'box') }
+          stub_const('GameObj', Module.new { define_singleton_method(:[]) { |id| live[id] } })
+          log = moves
+          hand = held
+          allow(EO::Hands).to receive(:store) do |bag, box, **|
+            log << [bag.id, box.id]
+            hand.delete(box.id)
+            next :stored unless bag.id == '60'
+
+            hand << box.id
+            :full
+          end
+          allow(EO::Hands).to receive(:holding?) { |box| hand.include?(box.id) }
+        end
+
+        it 'puts the box back in its bag, and moves another to a bag' do
+          expect(stow.make_room(heavy, disk: disk)).to eq(sack)
+          expect(moves).to eq([%w[60 50], %w[2 50], %w[3 51]])
+          expect(held).to be_empty
+          expect(stow.room_in(sack)).to eq(60)
+        end
+
+        it 'remembers the disk refused, and does not try it as an empty one again' do
+          stow.make_room(heavy, disk: disk)
+          expect(stow.refused?(disk)).to be(true)
+          moves.clear
+          allow(stow).to receive(:weight_of).with(heavy).and_return(100)
+          expect(stow.make_room(heavy, disk: disk)).to eq(sack)
+          expect(moves).to eq([%w[3 50]])
+        end
+
+        it 'leaves nothing in hand when no other bag has the room either' do
+          snapshot['3'].space_left = 4
+          expect(stow.make_room(heavy, disk: disk)).to be_nil
+          expect(moves).to eq([%w[60 50], %w[2 50]])
+          expect(held).to be_empty
+          expect(stow.room_in(sack)).to eq(40)
+        end
       end
     end
 
@@ -336,6 +374,29 @@ RSpec.describe EO::Stow do
         %w[70 71 72 73 74].each { |id| live[id] = obj.new(id: id, name: 'crate', type: 'box') }
         table = live
         stub_const('GameObj', Module.new { define_singleton_method(:[]) { |id| table[id] } })
+      end
+
+      it 'puts a box its new bag refuses back on the disk, and does not try that bag again' do
+        hand = []
+        allow(EO::Hands).to receive(:store) do |bag, box, **|
+          moves << [box.id, bag.id]
+          hand.delete(box.id)
+          next :stored unless bag.id == '3'
+
+          hand << box.id
+          :full
+        end
+        allow(EO::Hands).to receive(:holding?) { |box| hand.include?(box.id) }
+
+        expect(stow.disk_slot(ground, [mine])).to be_nil
+        expect(moves).to eq([%w[70 3], %w[70 60]])
+        expect(hand).to be_empty
+        expect(stow.refused?(third)).to be(true)
+        expect(stow.boxes_on(mine)).to eq(2)
+
+        moves.clear
+        expect(stow.disk_slot(ground, [mine])).to eq(mine)
+        expect(moves).to eq([%w[70 2]])
       end
 
       it 'takes the lightest box of all the disks out, into the box or overflow bag with the most room' do

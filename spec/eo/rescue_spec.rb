@@ -59,6 +59,22 @@ RSpec.describe EO::Guild::Disablers do
     expect(described_class.best(policy, targets: [npc.new(id: 1, name: 'a kobold', status: '')], wounds: false)).to eq(1234)
   end
 
+  it 'counts the forced spell as a disabler to start with, though no spell of the table is known' do
+    know(1234, cost: 4)
+    expect(described_class.any?(described_class::Policy.new(forced: 1234))).to be(true)
+    expect(described_class.any?(described_class::Policy.new)).to be(false)
+  end
+
+  it 'keeps the mana reserve for the forced spell too' do
+    know(617, cost: 17)
+    kobold = [npc.new(id: 1, name: 'a kobold', status: '')]
+    spare = described_class::Policy.new(forced: 617, min_mana: 83)
+    short = described_class::Policy.new(forced: 617, min_mana: 84)
+    expect(described_class.best(spare, targets: kobold, wounds: false)).to eq(617)
+    expect(described_class.best(short, targets: kobold, wounds: false)).to be_nil
+    expect(described_class.any?(short)).to be(false)
+  end
+
   context 'when JUSTICE STATUS is asked' do
     let(:hooks) { {} }
 
@@ -181,6 +197,89 @@ RSpec.describe EO::Guild::Rescue::Walk do
     running = script
     stub_const('Script', Class.new { define_singleton_method(:current) { running } })
     stub_const('Watchfor', Class.new { define_method(:initialize) { |line, &block| running.watchfor[line] = block } })
+  end
+
+  context 'with something hostile in the room' do
+    let(:kobold) { npc.new(id: '7', name: 'a kobold') }
+    let(:child) { npc.new(id: 'B69', name: 'a small child') }
+    let(:others) { { pcs: nil, desc: [], targets: [] } }
+    let(:cast) { [] }
+    let(:policy) { EO::Guild::Disablers::Policy.new }
+    let(:armed) do
+      allow(EO::Guild::Disablers).to receive(:any?).and_return(true)
+      described_class.new(child: 'B69', to: 28_978, points: [28_978], disablers: policy)
+    end
+
+    before do
+      present = npcs
+      about = others
+      stub_const('GameObj', Class.new do
+        define_singleton_method(:npcs) { present }
+        define_singleton_method(:room_desc) { about[:desc] }
+        define_singleton_method(:targets) { about[:targets] }
+      end)
+      npcs.push(child, kobold)
+      others[:targets] = [kobold]
+      log = cast
+      allow(EO::Guild::Disablers).to receive(:target!) { (log << :targeted) && true }
+      allow(EO::Guild::Disablers).to receive(:best).and_return(201)
+      allow(EO::Guild::Disablers).to receive(:cast!) { |num| log << num }
+      armed.define_singleton_method(:checkpcs) { about[:pcs] }
+    end
+
+    it 'targets it and casts the best disabler' do
+      armed.send(:disable_hostiles)
+      expect(cast).to eq([:targeted, 201])
+    end
+
+    it 'casts nothing with another player in the room' do
+      others[:pcs] = ['Someone']
+      armed.send(:disable_hostiles)
+      expect(cast).to be_empty
+    end
+
+    it 'casts nothing beside someone the child is handed to, a creature or part of the room' do
+      npcs << npc.new(id: '8', name: 'a town guard')
+      armed.send(:disable_hostiles)
+      npcs.pop
+      others[:desc] = [npc.new(id: '9', name: 'a ship purser')]
+      armed.send(:disable_hostiles)
+      expect(cast).to be_empty
+    end
+
+    it 'casts nothing when only the child is here, or nothing here can be targeted' do
+      npcs.replace([child])
+      others[:targets] = [child]
+      armed.send(:disable_hostiles)
+      npcs.replace([child, kobold])
+      others[:targets] = []
+      armed.send(:disable_hostiles)
+      policy.untargetable << 'a kobold'
+      others[:targets] = [kobold]
+      armed.send(:disable_hostiles)
+      expect(cast).to be_empty
+    end
+
+    it 'casts nothing when the target could not be taken, or no disabler fits' do
+      allow(EO::Guild::Disablers).to receive(:target!).and_return(false)
+      armed.send(:disable_hostiles)
+      expect(cast).to be_empty
+      allow(EO::Guild::Disablers).to receive(:target!).and_return(true)
+      allow(EO::Guild::Disablers).to receive(:best).and_return(nil)
+      armed.send(:disable_hostiles)
+      expect(cast).to be_empty
+    end
+
+    it 'casts nothing with disablers off or none known' do
+      allow(EO::Guild::Disablers).to receive(:any?).and_return(false)
+      stub_const('Lich::Messaging', Module.new { define_singleton_method(:msg) { |*| nil } })
+      unarmed = described_class.new(child: 'B69', to: 28_978, points: [28_978], disablers: policy)
+      unarmed.define_singleton_method(:checkpcs) { nil }
+      unarmed.send(:disable_hostiles)
+      walk.define_singleton_method(:checkpcs) { nil }
+      walk.send(:disable_hostiles)
+      expect(cast).to be_empty
+    end
   end
 
   context 'one step at a time' do

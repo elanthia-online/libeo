@@ -7,7 +7,9 @@ module EO
     # the whole pass; a driver with its own loop calls #start, then #step until
     # it says :done, then #finish, and can act between steps. Every step ends
     # with what it handled put away, so the hands are free between steps; a
-    # step that could not put something away says :no_room, naming it in #last.
+    # step that could not put something away says :no_room, naming it in #last:
+    # an item left in a hand, or one refused where it lay because no bag has
+    # the room for it.
     #
     # The inventory snapshot that tells which bags are full is taken once, at
     # the start of the floor, and is only a guide: a bag that has filled since
@@ -45,6 +47,16 @@ module EO
         @ready = ready
         @phase = nil
         @last = nil
+      end
+
+      # Forget which bags were found full, so each is tried again: for the
+      # driver to call once the bags have been emptied (after selling, say).
+      # The pass is run room after room and never learns that by itself.
+      #
+      # @return [void]
+      def forget_full
+        @context.stow.full = {}
+        nil
       end
 
       # The whole pass.
@@ -94,7 +106,8 @@ module EO
       # @return [Symbol] :skinned or :no_tool (a skinning group), :searched (a
       #   corpse), :special (an item that needed handling of its own),
       #   :looted (the ordinary loot, or one item of it), :no_room (something
-      #   could not be put away; see #last), or :done
+      #   could not be put away, in a hand or still on the floor; see #last),
+      #   or :done
       def step
         start if @phase.nil?
         loop do
@@ -175,8 +188,12 @@ module EO
 
         if @floor_state == :specials
           while (thing = @pending.shift)
-            if @floor.special(thing)
+            outcome = @floor.special(thing)
+            if outcome
               @last = thing
+              # refused where it lay, or left in a hand: either way this is the item
+              return :no_room if outcome == :no_room
+
               return stranded || :special
             end
             @left << thing
@@ -188,9 +205,13 @@ module EO
         action = @actions.shift
         return end_floor unless action
 
-        action.call
+        left = action.call
         @last = nil
-        stranded || :looted
+        return stranded || :looted unless left.is_a?(Array) && left.first == :no_room
+
+        # refused where it lay, so no hand shows it, or left in a hand
+        @last = left.last
+        :no_room
       end
 
       def end_floor

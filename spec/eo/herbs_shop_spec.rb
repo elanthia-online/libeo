@@ -72,6 +72,34 @@ RSpec.describe EO::Herbs::Shop do
     end
   end
 
+  describe '.bundle_all' do
+    let(:herb) { Struct.new(:id, :name, :full_name) }
+    let(:leaves) { %w[1 2 3].map { |id| herb.new(id, 'acantha leaf', 'some acantha leaf') } }
+    let(:stored) { [] }
+    let(:sack) { double('sack', survival_kit: false, obj: double(contents: leaves), take: nil) }
+
+    before { allow(sack).to receive(:store) { |item| stored << item.id } }
+
+    it 'puts back a leaf whose BUNDLE got no answer it knows within five seconds, and goes on to the next' do
+      asked = []
+      allow(described_class).to receive(:dothistimeout) do |command, seconds, _pattern|
+        asked << [command, seconds]
+        nil
+      end
+      described_class.bundle_all(sack, 'acantha leaf')
+      expect(asked.select { |command, _| command == 'bundle' }).to eq([['bundle', 5], ['bundle', 5]])
+      expect(stored).to eq(%w[2 3 1])
+    end
+
+    it 'keeps what BUNDLE made as the bundle' do
+      made = herb.new('9', 'acantha leaf', 'some acantha leaf')
+      stub_const('GameObj', double(right_hand: made))
+      allow(described_class).to receive(:dothistimeout) { |command, *| 'Carefully, you combine them.' if command == 'bundle' }
+      described_class.bundle_all(sack, 'acantha leaf')
+      expect(stored).to eq(%w[9])
+    end
+  end
+
   describe '.buy_list' do
     let(:bought) { [] }
     let(:sack) { double('sack', survival_kit: false, store: nil, take: nil) }

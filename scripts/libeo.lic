@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.5')
-    EO.require('0.62.5')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.10')
+    EO.require('0.65.10')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,125 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.62.5
+       version: 0.65.10
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.10 (2026-11-30)
+    - bugfix: EO::Skinning.skin waits for "... skin has been ruined with alchemical components" as well. It
+      acted on that answer and did not wait for it, so the two seconds ran out, the creature (an OSA ship
+      captain) was not learned as unskinnable, and it was tried again at every kill
+  v0.65.9 (2026-11-30)
+    - bugfix: EO::Herbs::Shop.bundle_all waits five seconds for BUNDLE's answer. It waited without end for
+      one of five lines, so any other answer left the script standing there; a leaf with no answer it knows
+      is measured and put back, as one the game refuses to bundle is
+  v0.65.8 (2026-11-30)
+    - bugfix: EO::Locksmith::Pool.give answers :deposited when the worker takes the box, not on the first
+      answer's total; a confirm that went unanswered was counted as a box in the pool and its total as paid.
+      A box with no fee is :deposited for the tip recorded. "Why don't you try that again with a box in your
+      right hand?" ends the give at once with :none
+  v0.65.7 (2026-11-30)
+    - bugfix: EO::Locksmith::Pool.depth leaves out the boxes that are ready to be returned. Their line in
+      the pool's list is a link as the list is read, which the pattern did not match, so they counted as
+      waiting and an incremental tip came out higher than the settings meant
+  v0.65.6 (2026-11-30)
+    - bugfix: EO.command sends a command again when "...wait N seconds." came on the end of a line of tags
+      (a vitals or experience update), as the game sends it about once in 600; the refusal went unread and
+      the command was taken to have had no answer
+  v0.65.5 (2026-11-30)
+    - bugfix: EO::Casting, short of mana with Sign of Wracking as the source: under Council Punishment it
+      waits for mana or for the punishment to end. With spirit for the sign it went round without pause,
+      printing "waiting for mana or spirit..." each time, since the sign it waited to afford it would not use
+    - the wait for mana because someone is watching says what it is waiting for; it said nothing
+  v0.65.4 (2026-11-30)
+    - bugfix: EO::Brooch takes "Trying to whisper to a quintuple orb brooch?  Are you feeling well?", the
+      answer in a place where the brooch is not whispered to, as the whisper's answer; it waited three
+      seconds for one before giving up, twice a use
+  v0.65.3 (2026-11-30)
+    - EO::Settings.missing_window, new: why Lich cannot open a setup window, :lich on one older than 5.26.0
+      (which has the WebUI's code and never turns it on) and :no_gui after that; the scripts' setup commands
+      gave a Lich 5.25.0 player --no-gui as the reason
+  v0.65.2 (2026-11-30)
+    - change: EO::Coordination's transport has one kind of exchange, the bounded one that proves the token.
+      A Transport::Server or Client built with no frame limit, timeout or client cap used an older exchange
+      that sent the token in the request; nothing in the library built one that way. They take the default
+      limits now (BoundedFrame::DEFAULT_MAX_BYTES, READ_TIMEOUT)
+  v0.65.1 (2026-11-30)
+    - bugfix: an EO::Coordination endpoint whose four places are all taken gives a new client the place of
+      the one that has waited longest without sending its request. Four connections that said nothing, made
+      again as each timed out, kept a peer out: its ping got through 7 times in 50, and now 50 in 50
+  v0.65.0 (2026-11-30)
+    - change: EO::Coordination refuses a token shorter than 32 characters (SecureRandom.hex(16) or longer):
+      Session, Operations::Grant and their clients raise ArgumentError for one. Any non-empty token was
+      taken, and nothing limits how often a token is guessed. Schema.token? and TOKEN_MIN_BYTES are new
+  v0.64.10 (2026-11-30)
+    - bugfix: an EO::Coordination endpoint logs the first request with a wrong token, then one line a minute
+      that counts them; it wrote a line to Lich's log for every one
+  v0.64.9 (2026-11-30)
+    - bugfix: EO::Coordination::Operations::Grant#close works from any thread. Called from before_dying,
+      which Lich runs on a thread of its own, it raised ThreadError and left the grant listening
+  v0.64.8 (2026-11-30)
+    - bugfix: an EO::Coordination endpoint or client no longer shows its token when it is printed (inspect,
+      and so a log line or an error message that names it); Transport::Server#auth_token is gone
+  v0.64.7 (2026-11-30)
+    - bugfix: a second ;libeo in a session, as a script runs after an update, reads every file of the library
+      again. Four of EO::Coordination's files were only read the first time, so an update left its transport
+      and operations on the old code until Lich was restarted
+  v0.64.6 (2026-11-30)
+    - bugfix: libeo run before Lich knows the character no longer takes every e-script to have no settings
+      for the rest of the session; a profile is read again once the character is known
+  v0.64.5 (2026-11-30)
+    - bugfix: a settings file that cannot be read is set aside beside one set aside earlier (.bad.2, .bad.3)
+      and no longer takes its place, so the first one, the likeliest to hold the player's settings, is kept
+  v0.64.4 (2026-11-30)
+    - bugfix: two scripts saving one profile at the same moment both save it; one of them ended on
+      Errno::ENOENT (No such file or directory). What EO::Carry learns is added to what is saved, so it no
+      longer undoes what another script learned in between. EO::Settings.update_profile is new
+  v0.64.3 (2026-11-30)
+    - bugfix: a script that needs a newer libeo is told how to get it for the Lich it runs on: ;lich5-update
+      from Lich 5.25.0, the release page and `libeo install` before that. It named ;lich5-update --update-gem
+      on every Lich, which older ones answer with "unknown, illegitimate and ignored". EO.update_hint is new
+  v0.64.2 (2026-11-30)
+    - bugfix: EO::Casting.drop_bread takes check:, the caller's own wait for mana, as eat_bread does; without
+      it a caller could not act on :bail or :no_favor for bread made for someone else
+  v0.64.1 (2026-11-30)
+    - bugfix: EO::Guild::Disablers.any? counts a forced disabler that can be cast, so EO::Guild::Rescue starts
+      with disablers on for a character whose only disabler is the forced one; it said "No disablers known"
+      and never cast it. Disablers.forced is new
+    - bugfix: the forced disabler keeps the policy's mana reserve, as the table's spells do
+  v0.64.0 (2026-11-30)
+    - change: EO::Coordination proves its token and no longer sends it. An endpoint opens each exchange with a
+      challenge; the client answers with an HMAC over the challenge, its own nonce and the request, and takes a
+      success only from an answer that carries the matching HMAC. The token went in clear in the first frame to
+      whatever listened on a descriptor's port, a closed session's port taken by another process included. The
+      frames changed, so both ends must be this version
+    - bugfix: the token is compared in constant time, in full; a request frame sent again is refused
+  v0.63.2 (2026-11-30)
+    - bugfix: EO::Coordination::Operations::Grant at capacity gives the place of a request that expired before
+      the owner took it to a new one, the oldest first. Nothing was ever removed, so 32 tickets never used
+      closed a grant for good. A request that ran keeps its receipt, so its ID is never run twice: a grant
+      that has run its capacity of requests still answers grant_capacity
+  v0.63.1 (2026-11-30)
+    - bugfix: EO::Loot::Pass#step answers :no_room, with the item in #last, when the hands say nothing will
+      take an item that was never picked up: too heavy for every bag by the inventory feed, every bag on its
+      way known full, or no default bag set. It answered :special or :looted and then :done, with the item on
+      the floor; only an item left in a hand was reported. EO::Loot::Floor#special answers :no_room then, and
+      a step of #room_regular_steps [:no_room, item]; EO::Loot::Pickup#loot answers what its drag did
+  v0.63.0 (2026-11-30)
+    - feature: EO::Loot::Pass#forget_full, for the script that drives a pass to call once the bags have been
+      emptied: a bag that refused an item was passed over for as long as the pass was kept, and nothing ever
+      cleared it
+    - bugfix: a pass built by EO::Loot.build with Track Full Containers off (track_full_sacks) tries every bag
+      again each time it starts, as eloot does
+  v0.62.7 (2026-11-30)
+    - bugfix: a box EO::Stow moves aside (#make_room, #disk_slot) that the disk or bag it was going to refuses
+      goes back where it came from; it was left in the hand, in no bag, and the move was tried again for the
+      next item. EO::Stow#refused? says a container refused one this pass, and it is not tried again;
+      EO::Loot::Pickup counts a disk that refused full
+  v0.62.6 (2026-11-30)
+    - bugfix: EO::Cleanse::Afflictions.cure stops casting when the character is stunned, and .curable? answers
+      false then; the game refuses a cast from a stunned character and takes no mana, so 114 or 113 was cast
+      for as long as the stun lasted
   v0.62.5 (2026-11-30)
     - change: a script that needs a newer libeo says to update it with
       ;lich5-update --update-gem=elanthia-online/libeo; it pointed at ;repo and ;jinx
@@ -58,7 +173,7 @@
     - feature: EO::Loot::Hooks.lists and .setup, what ;eloot sets up before it loots: the treasure flags off,
       Lich's READY and STOW lists read, the overflow and appraisal bags, the skinning sheaths and weapons. eloot
       calls it now. libeo runs it once when it loads, for a character with eloot settings; a pass built by
-      EO::Loot.build runs it again when Lich's lists are unread or name what is no longer worn (Hooks.stale?),
+      EO::Loot.build runs it again when Lich's lists are unread or name what is no longer worn (their checked? and valid?),
       and looks for the disks as each pass starts (EO::Loot::Pass ready:)
     - bugfix: EO::Hands.store counts a put the game did not refuse as stored once the item has left the hand or
       the floor it was on (EO::Hands.on_floor?), whatever the container says, even into a disk, whose contents
@@ -276,7 +391,7 @@
     - EO::Herbs::Doses: a bundle's count is kept under the bundle's id when herbs are
       combined into it
   v0.29.0 (2026-11-13)
-    - Nothing is tried without limit any more. EO.stand and EO.kneel are new, five tries
+    - Standing and kneeling are not tried without limit any more. EO.stand and EO.kneel are new, five tries
       each, and stand in for every "until standing" and "until kneeling" (Cleanse,
       Guild::Forage, Guild::Heirloom, Guild::Rescue, Skinning). Skinning casts 604 three
       times at most; Cleanse::Recovery float_back and clench try ten times
@@ -474,14 +589,16 @@
 =end
 
 # The library's files, in the order they load: a file may use what an
-# earlier one defines.
+# earlier one defines. Every file is named here, the ones another file
+# requires as well: only a file loaded from this list is read again when
+# libeo is run a second time, after an update.
 parts = %w[
   version command messages travel/travel scripts help settings settings/words settings/table settings/window inventory/containers inventory/hands town/town inventory/items inventory/boxes inventory/stow loot loot/context loot/pickup loot/floor loot/pass loot/handler loot/hooks skinning skinning/pass town/selling town/locksmith town/locker inventory/hoard town/appraisal casting
   cleanse/tables cleanse/hazards cleanse/afflictions cleanse/disarms cleanse/traps
   herbs/table herbs/injuries herbs/doses herbs/sack herbs/heal herbs/shop
   guild/tables guild/policy guild/npcs guild/location guild/forage
   guild/taskmaster guild/assignments guild/guards guild/completion
-  guild/heirloom guild/escort_routes guild/escort guild/disablers guild/rescue travel/wander brooch travel/chain inventory/carry coordination/protocol coordination/discovery coordination/parser_projection
+  guild/heirloom guild/escort_routes guild/escort guild/disablers guild/rescue travel/wander brooch travel/chain inventory/carry coordination/bounded_frame coordination/server coordination/client coordination/protocol coordination/operations coordination/discovery coordination/parser_projection
 ]
 
 base = File.join(SCRIPT_DIR, 'eo')

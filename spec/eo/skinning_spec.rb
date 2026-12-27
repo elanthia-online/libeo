@@ -136,6 +136,56 @@ RSpec.describe EO::Skinning do
     end
   end
 
+  describe '.skin' do
+    let(:sent) { [] }
+    let(:captain) { obj.new(id: '1', name: 'Krolvin Captain') }
+    let(:rolton) { obj.new(id: '2', name: 'rolton') }
+    let(:boulder) { obj.new(id: '3', name: 'massive boulder') }
+
+    # The game's answer comes back only when it is one the wait is for, as dothistimeout has it.
+    def skinning(answers, objs)
+      log = sent
+      stub_const('GameObj', Class.new { define_singleton_method(:left_hand) { Struct.new(:id).new('77') } })
+      described_class.define_singleton_method(:waitrt?) { nil }
+      described_class.define_singleton_method(:fput) { |command| log << command }
+      described_class.define_singleton_method(:dothistimeout) do |command, seconds, pattern|
+        log << [command, seconds]
+        answer = answers[command[/#(\d+)/, 1]]
+        answer if answer =~ pattern
+      end
+      described_class.skin(objs, hand: 'left')
+    ensure
+      described_class.singleton_class.remove_method(:fput)
+    end
+
+    it 'waits for every answer it acts on' do
+      ["The Krolvin Captain's skin has been ruined with alchemical components.", 'You cannot skin the kobold.',
+       'You crack open a portion of the boulder and uncover a diamond!',
+       'You break through the crust of the boulder and withdraw a diamond!'].each do |line|
+        expect(line).to match(described_class::RESULT)
+      end
+    end
+
+    it 'answers with the names the game said cannot be skinned, each once' do
+      answers = { '1' => "The Krolvin Captain's skin has been ruined with alchemical components.", '2' => 'You skinned the rolton quite well.',
+                  '4' => 'You cannot skin the kobold.', '5' => 'You cannot skin the kobold.' }
+      learned = skinning(answers, [captain, rolton, obj.new(id: '4', name: 'kobold'), obj.new(id: '5', name: 'kobold')])
+      expect(learned).to eq(['Krolvin Captain', 'kobold'])
+      expect(sent).to eq([['skin #1 left', 2], ['skin #2 left', 2], ['skin #4 left', 2], ['skin #5 left', 2]])
+    end
+
+    it 'stows the gem a boulder gave, from the left hand' do
+      learned = skinning({ '3' => 'You crack open a portion of the boulder and uncover a diamond!' }, [boulder])
+      expect(learned).to be_empty
+      expect(sent).to eq([['skin #3 left', 2], 'stow gem #77'])
+    end
+
+    it 'goes on to the next when SKIN is not answered' do
+      expect(skinning({}, [rolton, boulder])).to be_empty
+      expect(sent.size).to eq(2)
+    end
+  end
+
   it 'casts 604 three times at most when it will not come up' do
     nature = Class.new do
       attr_reader :casts

@@ -27,9 +27,13 @@ contributors: Drafix
         game: Gemstone
         tags: bounty
     required: Lich >= 5.22.0
-     version: 1.3.0
+     version: 1.3.1
 
   changelog:
+    1.3.1 (2026-11-30):
+      * fix: a script that needs libeo says how to add it when libeo is not
+        installed; it ended on "script library not found: libeo" and a
+        backtrace
     1.3.0 (2026-11-13):
       * the escort itself (the client, the road and its special edges, the room checks, the
         ambush watch) is libeo's whole (EO::Guild::Escort); this script keeps its settings
@@ -86,7 +90,14 @@ contributors: Drafix
 # A libeo loaded earlier in this Lich session may be older than this script
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
-Script.loadlib('libeo')
+begin
+  Script.loadlib('libeo')
+rescue LoadError => e
+  raise unless e.message.start_with?('script library not found')
+
+  Lich::Messaging.msg('error', "escortgo2 needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
+  exit
+end
 Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.48.0')
 EO.require('0.48.0')
 

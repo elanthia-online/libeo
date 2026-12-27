@@ -3,6 +3,8 @@
 require 'tmpdir'
 require_relative 'eo_helper'
 require_relative '../../scripts/eo/settings'
+# EO.parse_eastern, which reads the date SIMU DUR gives
+require_relative '../../scripts/eo/brooch'
 require_relative '../../scripts/eo/inventory/carry'
 
 # Nisugi's measurements on 2026-11-12: Half-Elf, base STR 100 / CON 97,
@@ -233,6 +235,24 @@ RSpec.describe EO::Carry do
       expect(described_class.armor_stats(worn.new('a silk outfit', 'outfit', 'worn'))).to be_nil
       expect(described_class.armor_stats(worn.new('a leather backpack', 'backpack', 'worn'))).to be_nil
     end
+  end
+
+  it 'keeps what another script learned while this one was saving' do
+    first = true
+    other = nil
+    allow(EO::Settings).to receive(:save_profile).and_wrap_original do |original, *args|
+      if first
+        first = false
+        other = Thread.new { described_class.remember(simu_until: 5) }
+        other.join(0.2)
+      end
+      original.call(*args)
+    end
+    described_class.remember(low: 1.5)
+    other.join(5) or raise 'the second save never finished'
+    expect(described_class.state).to eq(low: 1.5, simu_until: 5)
+    described_class.reset!
+    expect(described_class.state).to eq(simu_until: 5)
   end
 
   it 'reads the SimuCoin reduction once and keeps it until it runs out' do

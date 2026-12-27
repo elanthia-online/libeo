@@ -14,7 +14,20 @@
               game: Gemstone
               tags: healing, herbs
           requires: Lich >= 5.26.0
-           version: 3.0.0
+           version: 3.0.4
+  3.0.4 (2026-11-30)
+    - fix: ;eherbs debug says eherbs has no debug lines; it went on switching a setting
+      that has shown nothing since 2.6.0, and the help still offered it
+  3.0.3 (2026-11-30)
+    - fix: ;eherbs setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window while
+      Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
+  3.0.2 (2026-11-30)
+    - fix: a script that needs libeo says how to add it when libeo is not
+      installed; it ended on "script library not found: libeo" and a backtrace
+  3.0.1 (2026-11-30)
+    - fix: with a Survivalist's Kit and Use Distiller on, the extractor is looked at on every run
+      with nothing to heal, and pointed when it is idle; it was only on the first of a session.
+      One at work is left alone, as before
   3.0.0 (2026-11-30)
     - carries the changes of the eherbs WebUI pull request (elanthia-online/scripts#2587)
     - the header asks for Lich 5.26.0, as upstream eherbs 3.0.0 does
@@ -173,9 +186,16 @@
 # A libeo loaded earlier in this Lich session may be older than this script
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
-Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.52.1')
-EO.require('0.52.1')
+begin
+  Script.loadlib('libeo')
+rescue LoadError => e
+  raise unless e.message.start_with?('script library not found')
+
+  Lich::Messaging.msg('error', "eherbs needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
+  exit
+end
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
+EO.require('0.65.3')
 
 module EHerbs
   @@data ||= nil
@@ -221,7 +241,7 @@ module EHerbs
   # (A method, not a constant: Lich keeps this module between runs.)
   def self.saved_keys
     %i[buy_missing deposit_coins use_mending skip_scars blood_toggle use650 use1035 use_yaba
-       split_blood use_potions stock distiller prices debug herb_container]
+       split_blood use_potions stock distiller prices herb_container]
   end
 
   # The saved settings. The first run without a profile copies them from
@@ -278,7 +298,6 @@ module EHerbs
       :blood_only      => false,
       :need_deposit    => false,
       :need_return     => false,
-      :debug           => profile[:debug],
     }
 
     settings_hash[:note] = nil
@@ -1053,11 +1072,6 @@ module EHerbs
       exit
     end
 
-    def self.debug_msg(msg)
-      return unless EHerbs.data[:debug]
-      echo msg
-    end
-
     def self.format_monsterbold(msg)
       monsterbold_start + msg.encode(xml: :text) + monsterbold_end
     end
@@ -1082,9 +1096,6 @@ module EHerbs
       respond
       respond ' To see script settings:'
       respond "   #{$clean_lich_char}#{Script.current.name} settings"
-      respond
-      respond ' To toggle debug on/off:'
-      respond "   #{$clean_lich_char}#{Script.current.name} debug"
       respond
       respond ' To use the herbs in your herbsack (see below for setting your herbsack):'
       respond "   #{$clean_lich_char}#{Script.current.name}"
@@ -1348,9 +1359,17 @@ module EHerbs
       EHerbs.min_stock_doses.merge!(targets)
     end
 
+    # Point the kit's extractor at what is running low, when it is idle
+    # (Sack#distill leaves one at work alone). Each run has a new sack, which
+    # knows it is a kit only once it has been analyzed, and a run with nothing
+    # to heal never looks in it: analyze it here, or the extractor is looked
+    # at on the first run of a session and never again.
     def self.distill
       return unless EHerbs.data[:distiller]
-      EHerbs.sack.distill
+
+      sack = EHerbs.sack
+      sack.analyze! if sack.survival_kit.nil? && sack.carried?
+      sack.distill
     end
 
     def self.find_herbsack = EHerbs.sack.obj
@@ -1497,9 +1516,7 @@ module EHerbs
     Msg.print_help
     exit
   elsif Script.current.vars[1] =~ /debug/
-    current_setting = EHerbs.profile[:debug] ? true : false
-    _respond Msg.monsterbold("Debug settings changed from #{current_setting} to #{!current_setting}")
-    EHerbs.save_setting(:debug, !current_setting)
+    _respond Msg.monsterbold('eherbs has no debug lines to show.')
     exit
   elsif Script.current.vars[1] =~ /^list$/i
     Msg.print_herb_list(Script.current.vars[0])
@@ -1508,7 +1525,7 @@ module EHerbs
     Setup.new(EHerbs.load_eherbs_settings).list
     exit
   elsif Script.current.vars[1] == 'setup'
-    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+    if EO::Settings.missing_window == :lich
       respond %q( EHerbs setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;eherbs help).)
     elsif !Setup.available?
       respond %q( EHerbs setup has no window while Lich runs with --no-gui; the command-line options still work (;eherbs help).)

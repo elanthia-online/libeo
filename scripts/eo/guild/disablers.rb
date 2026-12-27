@@ -127,10 +127,23 @@ module EO
         end
       end
 
+      # The forced spell, when the character could cast it now within the
+      # policy's mana. It need not be one of the table.
+      #
       # @param policy [Policy]
-      # @return [Boolean] whether any disabler could be cast, wounds aside
+      # @return [Integer, nil] the spell number
+      def forced(policy)
+        return nil unless policy.forced
+
+        spell = Spell[policy.forced]
+        policy.forced if spell.known? && spell.affordable? && (mana - spell.mana_cost) >= policy.min_mana
+      end
+
+      # @param policy [Policy]
+      # @return [Boolean] whether any disabler could be cast, wounds aside:
+      #   one of the table, or the forced one
       def any?(policy)
-        !affordable(policy).empty?
+        !affordable(policy).empty? || !forced(policy).nil?
       end
 
       # The targets that still need disabling.
@@ -141,7 +154,8 @@ module EO
         GameObj.targets.to_a.reject { |npc| policy.untargetable.include?(npc.name) || npc.status.to_s =~ DISABLED }
       end
 
-      # The spell to cast now, or nil: the forced one if set and castable,
+      # The spell to cast now, or nil: the forced one if set and castable
+      # within the mana to keep,
       # else the cheapest that is allowed here (town justice), reaches
       # every target when there are several, and that the target does not
       # shrug off. The justice check is skipped when nothing is castable.
@@ -153,9 +167,9 @@ module EO
       def best(policy, targets: live_targets(policy), wounds: true)
         return nil if wounds && !can_cast?
         # before the table is looked at: a forced spell need not be in it
-        if policy.forced && Spell[policy.forced].known? && Spell[policy.forced].affordable?
-          return policy.forced
-        end
+        chosen = forced(policy)
+        return chosen if chosen
+
         candidates = affordable(policy)
         return nil if candidates.empty?
         candidates = candidates.select { |e| e[:town_safe] } if justice?

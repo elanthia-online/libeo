@@ -5,10 +5,11 @@ require_relative 'server'
 require_relative 'client'
 
 module EO
-  # Experimental, explicitly loaded. The observation protocol below is
-  # read-only; operations.rb, required last, adds the owner-settled requests
-  # and receipts. No runtime hooks or discovery registration occur on require
-  # or construction. The owner must publish a completed tick; transport
+  # Experimental. Loaded with the rest of the library, and does nothing
+  # until a script builds a publisher or a consumer. The observation protocol
+  # below is read-only; operations.rb, required last, adds the owner-settled
+  # requests and receipts. No runtime hooks or discovery registration occur on
+  # load or construction. The owner must publish a completed tick; transport
   # workers only read that frozen copy.
   module Coordination
     # Read-only observation protocol version.
@@ -17,6 +18,11 @@ module EO
     MAX_FRAME_BYTES = 16_384
     # Observation fields understood by this protocol revision.
     FIELDS = %w[room readiness].freeze
+    # The shortest token an endpoint or a client takes, in bytes: what
+    # SecureRandom.hex(16) gives. Nothing limits how often a token is guessed,
+    # and whoever a client proves its token to can try guesses against that
+    # proof at leisure, so its length is all that protects it.
+    TOKEN_MIN_BYTES = 32
     # Complete identity fields pinned by publishers and consumers.
     IDENTITY_KEYS = %i[game character incarnation connection_generation run_id].freeze
 
@@ -33,6 +39,12 @@ module EO
 
       def string?(value)
         value.is_a?(String) && !value.empty? && value.bytesize <= 256
+      end
+
+      # @param value [Object] a read or control token
+      # @return [Boolean] whether it is one long enough to be used
+      def token?(value)
+        string?(value) && value.bytesize >= TOKEN_MIN_BYTES
       end
 
       def count?(value)
@@ -129,12 +141,13 @@ module EO
       # @param game [String] game instance identifier
       # @param character [String] character name
       # @param run_id [String] owning controller run identifier
-      # @param read_token [String] explicitly supplied per-endpoint read credential
+      # @param read_token [String] explicitly supplied per-endpoint read credential,
+      #   TOKEN_MIN_BYTES or longer
       # @param enabled [Boolean] opt-in switch; false creates no listener/workers
       # @param clock [#call, nil] local monotonic seconds, injectable for tests
       # @return [Session]
       def initialize(game:, character:, run_id:, read_token:, enabled: false, clock: nil)
-        raise ArgumentError, 'read token required' unless Schema.string?(read_token)
+        raise ArgumentError, "read token of at least #{TOKEN_MIN_BYTES} characters required" unless Schema.token?(read_token)
 
         @identity = Schema.immutable(game: game, character: character, run_id: run_id,
                                      incarnation: SecureRandom.hex(16), connection_generation: 0)
@@ -153,6 +166,14 @@ module EO
       # @return [Hash] immutable current incarnation, connection and run identity
       def identity
         @mutex.synchronize { @identity }
+      end
+
+      # The read token is left out: what an object prints as ends up in logs
+      # and in error messages.
+      #
+      # @return [String]
+      def inspect
+        "#<#{self.class.name} #{@identity[:game]} #{@identity[:character]} run=#{@identity[:run_id]}>"
       end
 
       # @return [Boolean] whether the explicitly enabled loopback listener started
@@ -307,7 +328,8 @@ module EO
     # It measures only its own round trip, never subtracts a peer's clock.
     class Client
       # @param descriptor [Hash] strict endpoint metadata from explicit discovery
-      # @param read_token [String] read credential exchanged separately
+      # @param read_token [String] read credential exchanged separately,
+      #   TOKEN_MIN_BYTES or longer
       # @param max_age [Numeric] maximum conservative observation age in seconds
       # @param timeout [Numeric] shared connect/write/read deadline in seconds
       # @param clock [#call, nil] receiver-local monotonic seconds
@@ -315,7 +337,7 @@ module EO
       # @return [Client]
       def initialize(descriptor:, read_token:, max_age: 1.0, timeout: 0.25, clock: nil, transport: nil)
         raise ArgumentError, 'invalid descriptor' unless Schema.descriptor?(descriptor)
-        raise ArgumentError, 'read token required' unless Schema.string?(read_token)
+        raise ArgumentError, "read token of at least #{TOKEN_MIN_BYTES} characters required" unless Schema.token?(read_token)
         raise ArgumentError, 'invalid maximum age' unless Schema.age?(max_age) && max_age.positive?
 
         @identity = Schema.immutable(descriptor[:identity])

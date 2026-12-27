@@ -198,10 +198,8 @@ RSpec.describe EO::Loot::Pass do
     it 'skips what is not worth searching, and the excluded' do
       allow(EO::Loot).to receive(:searchable?).and_call_original
       dead.replace([boar, child, thing.new(id: '4', name: 'never wolf', type: '')])
-      with_skin_off = true
       pass.run
       expect(events.select { |e| e.first == :search }.map(&:last)).to eq(['wild boar'])
-      expect(with_skin_off).to be(true)
     end
 
     it 'ends in the loot stance, though nothing was searched, when there were dead' do
@@ -279,7 +277,7 @@ RSpec.describe EO::Loot::Pass do
     it 'says :no_room, naming the item, when a hand holds what it did not at the start' do
       pair = hands_now
       pass.start
-      pass.step until pass.last == boar && false || events.include?([:special, 'old relic'])
+      pass.step until events.include?([:special, 'old relic'])
       pair[1] = thing.new(id: '11', name: 'old relic', type: 'collectible')
       expect(pass.send(:stranded)).to eq(:no_room)
       expect(pass.last.name).to eq('old relic')

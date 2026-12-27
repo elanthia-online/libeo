@@ -52,7 +52,7 @@ RSpec.describe EO::Coordination::Discovery do
     expect(api).not_to receive(:query_snapshot)
 
     expect(disabled.publish(session)).to be(false)
-    expect(disabled.resolve(identity: identity, read_token: 'read-secret')).to be_nil
+    expect(disabled.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
   end
 
   it 'merges only endpoint metadata and preserves unrelated native character fields' do
@@ -84,7 +84,7 @@ RSpec.describe EO::Coordination::Discovery do
     [nil, {}, { source: 'ActiveSessionsAPI', sessions: [], error: 'unavailable' },
      { source: 'other', sessions: [] }, { source: 'ActiveSessionsAPI', sessions: nil }].each do |value|
       allow(api).to receive(:query_snapshot).and_return(value)
-      expect(discovery.resolve(identity: identity, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
     end
   end
 
@@ -93,29 +93,29 @@ RSpec.describe EO::Coordination::Discovery do
     expect(coordination::Client).not_to receive(:new)
     identity.keys.each do |key|
       changed = identity.merge(key => (key == :connection_generation ? 1 : 'different'))
-      expect(discovery.resolve(identity: changed, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: changed, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
     end
     registry.upsert(pid: Process.pid + 1, coordination: descriptor)
-    expect(discovery.resolve(identity: identity, read_token: 'read-secret')).to be_nil
+    expect(discovery.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
   end
 
   it 'refuses untrusted malformed registration metadata without connecting' do
     expect(coordination::Client).not_to receive(:new)
     [nil, false, 'invalid', descriptor.merge(auth_token: 'secret'), descriptor.merge(port: -1)].each do |value|
       registry.upsert(pid: Process.pid, coordination: value)
-      expect(discovery.resolve(identity: identity, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
     end
   end
 
   it 'requires an authenticated identity check and re-queries discovery on each resolution' do
     registry.upsert(pid: Process.pid, coordination: descriptor)
     client = instance_double(coordination::Client, ping: true)
-    allow(coordination::Client).to receive(:new).with(descriptor: descriptor, read_token: 'read-secret', max_age: 1.0, timeout: 0.25).and_return(client)
-    expect(discovery.resolve(identity: identity, read_token: 'read-secret')).to equal(client)
+    allow(coordination::Client).to receive(:new).with(descriptor: descriptor, read_token: 'read-secret-0123456789abcdef0123456789abcdef', max_age: 1.0, timeout: 0.25).and_return(client)
+    expect(discovery.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to equal(client)
     allow(client).to receive(:ping).and_return(false)
-    expect(discovery.resolve(identity: identity, read_token: 'read-secret')).to be_nil
+    expect(discovery.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
     allow(api).to receive(:query_snapshot).and_return(source: 'ActiveSessionsAPI', sessions: [], error: 'owner lost')
-    expect(discovery.resolve(identity: identity, read_token: 'read-secret')).to be_nil
+    expect(discovery.resolve(identity: identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
     expect(api).to have_received(:query_snapshot).exactly(3).times
   end
 
@@ -130,7 +130,7 @@ RSpec.describe EO::Coordination::Discovery do
       require File.join(root, 'lib/internal_api/active_sessions')
       @directory = Dir.mktmpdir('coordination-discovery')
       stub_const('ACTIVE_SESSION_DIR', @directory)
-      @endpoint = coordination::Session.new(game: 'GS3', character: 'Synthetic', run_id: 'test-run', read_token: 'read-secret', enabled: true)
+      @endpoint = coordination::Session.new(game: 'GS3', character: 'Synthetic', run_id: 'test-run', read_token: 'read-secret-0123456789abcdef0123456789abcdef', enabled: true)
       expect(@endpoint.start).to be(true)
       expect(native.register_session(character_record)).to be(true)
     end
@@ -144,17 +144,17 @@ RSpec.describe EO::Coordination::Discovery do
     it 'authenticates discovery, rejects reconnect and close staleness, and preserves native registration' do
       first_identity = @endpoint.identity
       expect(discovery.publish(@endpoint)).to be(true)
-      expect(discovery.resolve(identity: first_identity, read_token: 'wrong-secret')).to be_nil
-      expect(discovery.resolve(identity: first_identity, read_token: 'read-secret')).to be_a(coordination::Client)
+      expect(discovery.resolve(identity: first_identity, read_token: 'wrong-secret-0123456789abcdef0123456789abcdef')).to be_nil
+      expect(discovery.resolve(identity: first_identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_a(coordination::Client)
       @endpoint.reconnect
-      expect(discovery.resolve(identity: first_identity, read_token: 'read-secret')).to be_nil
-      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: first_identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
+      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
       expect(discovery.publish(@endpoint)).to be(true)
-      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')).to be_a(coordination::Client)
+      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_a(coordination::Client)
 
       @endpoint.close
       expect(discovery.publish(@endpoint)).to be(false)
-      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
       record = native.query_snapshot.fetch(:sessions).find { |entry| entry[:pid] == Process.pid }
       expect(record).to include(character_record)
       expect(record[:coordination].keys).to contain_exactly(:protocol_version, :host, :port, :identity)
@@ -162,16 +162,16 @@ RSpec.describe EO::Coordination::Discovery do
 
     it 'requires explicit republication after native owner restart while an existing peer remains direct' do
       expect(discovery.publish(@endpoint)).to be(true)
-      verified_peer = discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')
+      verified_peer = discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')
       expect(verified_peer).to be_a(coordination::Client)
       native.stop_service!
-      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
       expect(verified_peer.ping).to be(true)
 
       expect(native.register_session(character_record)).to be(true)
-      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')).to be_nil
+      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_nil
       expect(discovery.publish(@endpoint)).to be(true)
-      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret')).to be_a(coordination::Client)
+      expect(discovery.resolve(identity: @endpoint.identity, read_token: 'read-secret-0123456789abcdef0123456789abcdef')).to be_a(coordination::Client)
       expect(native.query_snapshot.fetch(:sessions).first).to include(character_record)
     end
   end

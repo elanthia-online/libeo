@@ -65,6 +65,36 @@ module LibEO
       File.file?(File.join(dir, 'lich.rbw')) && File.directory?(File.join(dir, 'scripts'))
     end
 
+    # Whether Lich itself is running this, for that directory: its updater
+    # loads this file and calls .install(LICH_DIR).
+    #
+    # @param dir [String] a Lich directory
+    # @return [Boolean]
+    def running_in?(dir)
+      defined?(::LICH_DIR) && defined?(::SCRIPT_DIR) && File.expand_path(::LICH_DIR) == File.expand_path(dir) ? true : false
+    end
+
+    # Where a Lich directory keeps its scripts. A running Lich says so
+    # itself: started with --scripts=, it reads them from there and not from
+    # scripts/ under its own directory.
+    #
+    # @param dir [String] a Lich directory
+    # @return [String]
+    def scripts_dir(dir)
+      running_in?(dir) ? File.expand_path(::SCRIPT_DIR) : File.join(dir, 'scripts')
+    end
+
+    # Whether libeo can be installed for a Lich directory: it is a Lich
+    # install, or it is the running Lich's own (which need not hold lich.rbw:
+    # --home= names a directory apart from the program) and its scripts
+    # directory is there.
+    #
+    # @param dir [String] a Lich directory
+    # @return [Boolean]
+    def installable?(dir)
+      running_in?(dir) ? File.directory?(scripts_dir(dir)) : lich?(dir)
+    end
+
     # @param dir [String] a Lich directory
     # @return [String, nil] its LICH_VERSION, or nil when it cannot be read
     def lich_version(dir)
@@ -123,7 +153,7 @@ module LibEO
     #   there is none
     # @raise [Error] when the file is cut short or is not a manifest
     def manifest(lich_dir)
-      path = File.join(lich_dir, 'scripts', MANIFEST)
+      path = File.join(scripts_dir(lich_dir), MANIFEST)
       return nil unless File.file?(path)
 
       record = JSON.parse(File.read(path))
@@ -140,24 +170,71 @@ module LibEO
     # @param root [String] a `scripts/` directory to install from
     # @return [Hash] :version, :copied and :removed (relative paths)
     def install(lich_dir, root: payload_root)
-      raise Error, "#{lich_dir} is not a Lich install" unless lich?(lich_dir)
+      raise Error, "#{lich_dir} is not a Lich install" unless installable?(lich_dir)
 
-      scripts = File.join(lich_dir, 'scripts')
+      scripts = scripts_dir(lich_dir)
       files = payload_files(root)
       stale = (recorded_files(lich_dir) || []) - files
-      digests = files.to_h do |rel|
-        target = File.join(scripts, rel)
-        FileUtils.mkdir_p(File.dirname(target))
-        FileUtils.cp(File.join(root, rel), target)
-        [rel, Digest::SHA256.file(target).hexdigest]
-      end
-      # only once every file is in place: a copy that fails leaves the old
-      # install, and its manifest, as they were
+      replace(scripts, root, files)
+      digests = files.to_h { |rel| [rel, Digest::SHA256.file(File.join(scripts, rel)).hexdigest] }
+      # only once every file is in place: an install that fails leaves the
+      # old one, and its manifest, as they were
       stale.each { |rel| FileUtils.rm_f(File.join(scripts, rel)) }
       prune(scripts, stale)
       record = { 'version' => version(root), 'files' => digests }
       write_manifest(File.join(scripts, MANIFEST), JSON.pretty_generate(record))
       { version: record['version'], copied: files, removed: stale }
+    end
+
+    # What a file being put in place is called until it is, and what the file
+    # it replaces is called until every one is.
+    STAGED = '.libeo-new'
+    REPLACED = '.libeo-old'
+
+    # Put every file of the payload in place, or none. Each is copied beside
+    # its target first, so a copy that fails has changed nothing; then each
+    # takes its target's place, the old file kept beside it until all have,
+    # so a replacement that fails is undone. A library with files of two
+    # versions does not load.
+    #
+    # @api private
+    # @param scripts [String] Lich's scripts directory
+    # @param root [String] a `scripts/` directory to install from
+    # @param files [Array<String>] relative paths
+    # @return [void]
+    def replace(scripts, root, files)
+      targets = files.map { |rel| File.join(scripts, rel) }
+      files.zip(targets) do |rel, target|
+        FileUtils.mkdir_p(File.dirname(target))
+        FileUtils.cp(File.join(root, rel), target + STAGED)
+      end
+      done = []
+      begin
+        targets.each do |target|
+          File.rename(target, target + REPLACED) if File.file?(target)
+          done << target
+          File.rename(target + STAGED, target)
+        end
+      rescue SystemCallError
+        done.reverse_each { |target| restore(target) }
+        raise
+      end
+    ensure
+      targets&.each { |target| FileUtils.rm_f([target + STAGED, target + REPLACED]) }
+    end
+
+    # Give a target its old file back, or take away a new one that had no
+    # file before it. One that cannot be restored is left for the others.
+    #
+    # @api private
+    def restore(target)
+      if File.file?(target + REPLACED)
+        File.rename(target + REPLACED, target)
+      else
+        FileUtils.rm_f(target)
+      end
+    rescue SystemCallError => e
+      warn "warning: could not restore #{target}: #{e.message}"
     end
 
     # The files an earlier install recorded. A manifest that cannot be read
@@ -191,7 +268,7 @@ module LibEO
     # @raise [Error] when nothing was installed by this gem
     def uninstall(lich_dir)
       record = manifest(lich_dir) or raise Error, "no libeo install recorded in #{lich_dir}"
-      scripts = File.join(lich_dir, 'scripts')
+      scripts = scripts_dir(lich_dir)
       files = record.fetch('files').keys
       files.each { |rel| FileUtils.rm_f(File.join(scripts, rel)) }
       FileUtils.rm_f(File.join(scripts, MANIFEST))
@@ -206,7 +283,7 @@ module LibEO
     #   nil when nothing is recorded
     def check(lich_dir)
       record = manifest(lich_dir) or return nil
-      scripts = File.join(lich_dir, 'scripts')
+      scripts = scripts_dir(lich_dir)
       missing, present = record.fetch('files').partition { |(rel, _)| !File.file?(File.join(scripts, rel)) }
       changed = present.reject { |(rel, digest)| Digest::SHA256.file(File.join(scripts, rel)).hexdigest == digest }
       { version: record['version'], missing: missing.map(&:first), changed: changed.map(&:first) }

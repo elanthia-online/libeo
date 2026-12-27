@@ -26,44 +26,40 @@ module EO
         # @param host [String]
         # @param port [Integer]
         # @param auth_token [String]
-        # @param socket_factory [#call] builds a connected client socket; in
-        #   bounded mode must honor the supplied absolute monotonic deadline:
-        #   keyword and close any socket it cannot return
-        # @param max_frame_bytes [Integer, nil] optional request/response byte cap
-        # @param timeout [Numeric, nil] total connect/write/read deadline seconds
+        # @param socket_factory [#call] builds a connected client socket; must
+        #   honor the supplied absolute monotonic deadline: keyword and close
+        #   any socket it cannot return
+        # @param max_frame_bytes [Integer, nil] request/response byte cap;
+        #   BoundedFrame::DEFAULT_MAX_BYTES when not given
+        # @param timeout [Numeric, nil] total connect/write/read deadline
+        #   seconds; READ_TIMEOUT when not given
         # @return [void]
         def initialize(host:, port:, auth_token:, socket_factory: nil, max_frame_bytes: nil, timeout: nil)
           @host = host
           @port = port
           @auth_token = auth_token
-          @bounded = !max_frame_bytes.nil? || !timeout.nil?
           @max_frame_bytes = max_frame_bytes.nil? ? BoundedFrame::DEFAULT_MAX_BYTES : max_frame_bytes
           @timeout = timeout.nil? ? READ_TIMEOUT : timeout
-          BoundedFrame.validate!(@timeout, @max_frame_bytes) if @bounded
-          @socket_factory = socket_factory || (@bounded ? method(:connect_bounded) : ->(connect_host, connect_port) { TCPSocket.new(connect_host, connect_port) })
+          BoundedFrame.validate!(@timeout, @max_frame_bytes)
+          @socket_factory = socket_factory || method(:connect_bounded)
         end
 
-        # Sends a raw command payload to the active sessions service.
+        # The token is left out: what an object prints as ends up in logs
+        # and in error messages.
+        #
+        # @return [String]
+        def inspect
+          "#<#{self.class.name} #{@host}:#{@port}>"
+        end
+
+        # Sends one command to the endpoint, under one deadline, proving the
+        # token without sending it.
         #
         # @param command [String] protocol command name
         # @param payload [Hash] request-specific payload
         # @return [Hash] parsed response payload or a normalized error hash
         def request(command, payload = {})
-          return bounded_request(command, payload) if @bounded
-
-          socket = @socket_factory.call(@host, @port)
-          socket.write(JSON.dump(command: command, auth: @auth_token, payload: payload) + "\n")
-          raw = read_response(socket)
-          return { ok: false, error: 'read timeout' } unless raw
-
-          response = JSON.parse(raw.to_s, symbolize_names: true)
-          return { ok: false, error: 'invalid response type' } unless response.is_a?(Hash)
-
-          response
-        rescue StandardError => e
-          { ok: false, error: e.message }
-        ensure
-          socket&.close rescue nil
+          bounded_request(command, payload)
         end
 
         # Sends a lightweight health probe to the service.
@@ -99,8 +95,7 @@ module EO
         private
 
         # Connects only to a numeric address, avoiding unbounded DNS resolution.
-        # Coordination supplies a loopback address; legacy hostname support is
-        # unchanged when bounds are absent.
+        # Coordination supplies a loopback address.
         # @param host [String] numeric IP address
         # @param port [Integer] TCP port
         # @param deadline [Numeric] absolute local monotonic deadline
@@ -122,57 +117,59 @@ module EO
           raise
         end
 
-        # Sends one request with a deadline shared by connection, write and read.
+        # Sends one request with a deadline shared by connection, the server's
+        # challenge, the write and the read. The token is proved, not sent, and
+        # a success is taken only from an answer that proves it in turn.
         # @param command [String] protocol command
         # @param payload [Hash] request data
         # @return [Hash] protocol response or normalized error
         def bounded_request(command, payload)
           deadline = BoundedFrame.now + @timeout
-          frame = JSON.dump(command: command, auth: @auth_token, payload: payload) + "\n"
-          raise IOError, 'frame too large' if frame.bytesize > @max_frame_bytes
+          body = JSON.dump(command: command, payload: payload)
+          nonce = Handshake.nonce
+          # the frame's size does not depend on the MAC's value: checked before connecting
+          raise IOError, 'frame too large' if request_frame(nonce, '0' * 64, body).bytesize > @max_frame_bytes
 
           socket = @socket_factory.call(@host, @port, deadline: deadline)
-          BoundedFrame.write(socket, frame, deadline: deadline, max_bytes: @max_frame_bytes)
-          raw = BoundedFrame.read(socket, deadline: deadline, max_bytes: @max_frame_bytes)
-          response = JSON.parse(raw, symbolize_names: true, max_nesting: 16)
-          return { ok: false, error: 'invalid response type' } unless response.is_a?(Hash)
+          challenge = read_frame(socket, deadline)[:challenge]
+          raise IOError, 'no challenge' unless Handshake.nonce?(challenge)
 
-          response
+          auth = Handshake.mac(@auth_token, 'request', challenge, nonce, body)
+          BoundedFrame.write(socket, request_frame(nonce, auth, body), deadline: deadline, max_bytes: @max_frame_bytes)
+          open_answer(read_frame(socket, deadline), challenge, nonce)
         rescue StandardError => e
           { ok: false, error: e.message }
         ensure
           socket&.close rescue nil
         end
 
-        # Reads a single newline-terminated JSON response without allowing
-        # partial frames to block indefinitely.
+        def request_frame(nonce, auth, body) = JSON.dump(nonce: nonce, auth: auth, body: body) + "\n"
+
+        # @return [Hash] one frame, parsed
+        # @raise [IOError] when it is not a JSON object
+        def read_frame(socket, deadline)
+          frame = JSON.parse(BoundedFrame.read(socket, deadline: deadline, max_bytes: @max_frame_bytes), symbolize_names: true, max_nesting: 16)
+          raise IOError, 'invalid response type' unless frame.is_a?(Hash)
+
+          frame
+        end
+
+        # The response inside the server's answer. A sealed answer must carry
+        # the MAC only the token's holder can make; a bare one is taken only as
+        # the refusal it is, never as a success.
         #
-        # @param socket [IO]
-        # @return [String, nil]
-        def read_response(socket)
-          deadline = BoundedFrame.now + READ_TIMEOUT
-          buffer = +''
-
-          loop do
-            remaining = deadline - BoundedFrame.now
-            return nil if remaining <= 0
-            return nil unless IO.select([socket], nil, nil, remaining)
-
-            chunk = socket.read_nonblock(1024, exception: false)
-            case chunk
-            when :wait_readable
-              next
-            when nil
-              break
-            else
-              buffer << chunk
-              break if buffer.include?("\n")
-            end
+        # @return [Hash]
+        def open_answer(envelope, challenge, nonce)
+          sealed = envelope[:body]
+          unless envelope.key?(:body)
+            return envelope[:ok] == false ? envelope : { ok: false, error: 'unverified response' }
+          end
+          unless sealed.is_a?(String) && Handshake.same?(envelope[:auth], Handshake.mac(@auth_token, 'response', challenge, nonce, sealed))
+            return { ok: false, error: 'unverified response' }
           end
 
-          buffer.empty? ? nil : buffer
-        rescue IO::WaitReadable
-          nil
+          response = JSON.parse(sealed, symbolize_names: true, max_nesting: 16)
+          response.is_a?(Hash) ? response : { ok: false, error: 'invalid response type' }
         end
       end
     end

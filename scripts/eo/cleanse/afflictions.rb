@@ -20,13 +20,15 @@ module EO
       # @return [Boolean] a debuff a dispel clears
       def magical? = Effects::Debuffs.to_h.keys.any? { |k| k.to_s =~ DEBUFFS }
 
-      # Whether a cast for +job+ can go out now: the spell known, the wounds
-      # allowing, and mana enough after a pulse.
+      # Whether a cast for +job+ can go out now: not stunned, the spell
+      # known, the wounds allowing, and mana enough after a pulse.
       #
       # @param job [Symbol] :poison, :disease or :dispel
       # @param determination [Boolean] see Cleanse.able_to_cast?
       # @return [Boolean]
       def curable?(job, determination: false)
+        return false if checkstunned
+
         spell = Cleanse.spell(job)
         return false unless spell && Cleanse.able_to_cast?(determination: determination)
 
@@ -34,23 +36,25 @@ module EO
         spell.affordable?
       end
 
-      # Cast 114 or 113 until the poison or disease is gone or the spell is
-      # unaffordable.
+      # Cast 114 or 113 until the poison or disease is gone, the spell is
+      # unaffordable, or a stun stops the casting: the game refuses a cast
+      # from a stunned character and takes no mana for it, so nothing else
+      # would end the loop.
       #
       # @param kind [Symbol] :poison or :disease
       # @param determination [Boolean] see Cleanse.able_to_cast?
-      # @return [Symbol] :cured, :still (out of mana with it still there),
-      #   :unaffordable, :cannot_cast or :no_spell
+      # @return [Symbol] :cured, :still (out of mana or stunned with it still
+      #   there), :unaffordable, :cannot_cast or :no_spell
       def cure(kind, determination: false)
         spell = Cleanse.spell(kind)
         return :no_spell if spell.nil?
-        return :cannot_cast unless Cleanse.able_to_cast?(determination: determination)
+        return :cannot_cast if checkstunned || !Cleanse.able_to_cast?(determination: determination)
 
         Lich::Gemstone::Mana.pulse(spell)
         return :unaffordable unless spell.affordable?
 
         afflicted = kind == :poison ? -> { poisoned? } : -> { checkdisease }
-        while afflicted.call && spell.affordable?
+        while afflicted.call && spell.affordable? && !checkstunned
           spell.cast
           EO.settle
           # the thorns poison leaves the debuff list only once it is read again

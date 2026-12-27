@@ -21,8 +21,20 @@ if ENV['COVERAGE']
 end
 
 require 'rspec'
+require 'timeout'
+
+# An example that never ends. Not a StandardError, so that no rescue in the
+# code under test takes it for one of its own.
+class SpecHung < Exception; end # rubocop:disable Lint/InheritException
+
+# Seconds an example may take. The slowest takes under two; a loop that a
+# change has left without an end fails here instead of stopping the suite.
+SPEC_HANG_SECONDS = 30
 
 RSpec.configure do |config|
+  config.around do |example|
+    Timeout.timeout(SPEC_HANG_SECONDS, SpecHung, "still running after #{SPEC_HANG_SECONDS} seconds") { example.run }
+  end
   config.expect_with(:rspec) { |c| c.syntax = :expect }
   config.order = :random
   Kernel.srand config.seed

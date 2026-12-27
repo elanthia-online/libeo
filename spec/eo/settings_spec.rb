@@ -40,6 +40,43 @@ RSpec.describe EO::Settings do
     end
   end
 
+  describe '.missing_window' do
+    def webui(enabled:, form: true)
+      stub_const('Lich::WebUI', Module.new { define_singleton_method(:presentation_enabled?) { enabled } })
+      stub_const('Lich::WebUI::SettingsForm', Class.new) if form
+    end
+
+    it 'is the Lich on one older than 5.26.0, which has the WebUI and never turns it on' do
+      stub_const('LICH_VERSION', '5.25.0')
+      webui(enabled: false)
+      expect(described_class.missing_window).to eq(:lich)
+    end
+
+    it 'is the Lich when the version is not known or the form is not there' do
+      hide_const('LICH_VERSION')
+      webui(enabled: false)
+      expect(described_class.missing_window).to eq(:lich)
+      stub_const('LICH_VERSION', '5.26.0')
+      expect(described_class.missing_window(:ListSettingsForm)).to eq(:lich)
+      hide_const('Lich')
+      expect(described_class.missing_window).to eq(:lich)
+    end
+
+    it 'is --no-gui on 5.26.0 or later with its windows off' do
+      stub_const('LICH_VERSION', '5.26.0')
+      webui(enabled: false)
+      expect(described_class.missing_window).to eq(:no_gui)
+      stub_const('LICH_VERSION', '5.27.1')
+      expect(described_class.missing_window).to eq(:no_gui)
+    end
+
+    it 'is nothing when a window can open' do
+      stub_const('LICH_VERSION', '5.26.0')
+      webui(enabled: true)
+      expect(described_class.missing_window).to be_nil
+    end
+  end
+
   describe EO::Settings::Registry do
     it 'finds a key in its category' do
       expect(setup.get_category(:debug)).to eq(:internal)

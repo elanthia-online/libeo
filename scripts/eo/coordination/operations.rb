@@ -179,14 +179,19 @@ module EO
 
       # Owner-side grant and bounded receipt store. The network handler may
       # reserve and submit work, but only #next_request, #settle and
-      # #finish_cleanup cross the owner-thread seam.
+      # #finish_cleanup cross the owner-thread seam. #revoke and #close stop
+      # the grant from any thread.
       class Grant
         # @param session [#identity] current native coordination Session
         # @param peer [Hash] exact granted peer identity
-        # @param control_token [String] credential separate from read/discovery tokens
+        # @param control_token [String] credential separate from read/discovery
+        #   tokens, TOKEN_MIN_BYTES or longer
         # @param operations [Hash] operation => {required: [], optional: []}
         # @param enabled [Boolean] false keeps the grant completely inert
-        # @param capacity [Integer] maximum retained request receipts
+        # @param capacity [Integer] maximum retained request receipts: live
+        #   requests and those that ran. A request that expired unused makes
+        #   way for a new one; one that ran is kept, so a grant that has run
+        #   this many requests accepts no more
         # @param ticket_seconds [Numeric] receiver-local issuance-to-use allowance
         # @param clock [#call, nil] receiver-local monotonic seconds
         def initialize(session:, peer:, control_token:, operations:, enabled: false,
@@ -195,7 +200,7 @@ module EO
           unless Coordination::Schema.identity?(identity) && Coordination::Schema.identity?(peer)
             raise ArgumentError, 'grant requires exact session and peer identities'
           end
-          raise ArgumentError, 'control token required' unless Coordination::Schema.string?(control_token)
+          raise ArgumentError, "control token of at least #{TOKEN_MIN_BYTES} characters required" unless Coordination::Schema.token?(control_token)
           unless capacity.is_a?(Integer) && capacity.positive? && capacity <= 1_024
             raise ArgumentError, 'invalid receipt capacity'
           end
@@ -357,11 +362,21 @@ module EO
           @mutex.synchronize { @closed }
         end
 
-        # Owner-thread endpoint teardown. Callers must settle/clean exact local
-        # work before treating closure as a successful handoff.
+        # The control token is left out: what an object prints as ends up in
+        # logs and in error messages.
+        #
+        # @return [String]
+        def inspect
+          "#<#{self.class.name} #{@identity[:character]} to #{@peer[:character]}>"
+        end
+
+        # Endpoint teardown, from any thread: Lich runs a script's
+        # before_dying on a thread of its own, and a grant that could only be
+        # closed by its owner was left listening when its script was killed.
+        # Callers must settle/clean exact local work before treating closure
+        # as a successful handoff.
         # @return [nil]
         def close
-          assert_owner!
           server = @mutex.synchronize do
             revoke_locked('grant_closed')
             @retired = true
@@ -417,6 +432,7 @@ module EO
             expire_entry(entry)
             return success(ticket(entry))
           end
+          evict_expired_locked if @entries.size >= @capacity
           return failure('grant_capacity') if @entries.size >= @capacity
 
           entry = {
@@ -455,6 +471,16 @@ module EO
 
         def expire_locked
           @entries.each_value { |entry| expire_entry(entry) }
+        end
+
+        # At capacity, the oldest request whose ticket ran out before the owner
+        # took it gives up its place. It never ran, so its id sent again is a
+        # new request, as it would have been anyway. A request that ran keeps
+        # its receipt and its replay protection for as long as the grant lives.
+        def evict_expired_locked
+          expire_locked
+          oldest = @entries.values.select { |entry| entry[:state] == 'expired' }.min_by { |entry| entry[:deadline] }
+          @entries.delete(oldest[:request_id]) if oldest
         end
 
         def expire_entry(entry)
@@ -502,7 +528,8 @@ module EO
       # validity window.
       class Client
         # @param descriptor [Hash] token-free Grant descriptor
-        # @param control_token [String] separately exchanged grant credential
+        # @param control_token [String] separately exchanged grant credential,
+        #   TOKEN_MIN_BYTES or longer
         # @param local_identity [Hash] exact identity named as descriptor peer
         # @param timeout [Numeric] bounded connect/write/read deadline
         # @param transport [#request, nil] injected transport for tests
@@ -510,7 +537,7 @@ module EO
           unless Contract.descriptor?(descriptor) && descriptor[:peer] == local_identity
             raise ArgumentError, 'invalid operation descriptor or peer identity'
           end
-          raise ArgumentError, 'control token required' unless Coordination::Schema.string?(control_token)
+          raise ArgumentError, "control token of at least #{TOKEN_MIN_BYTES} characters required" unless Coordination::Schema.token?(control_token)
 
           @descriptor = Contract.copy(descriptor)
           @identity = @descriptor[:identity]

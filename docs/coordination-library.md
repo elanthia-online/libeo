@@ -62,6 +62,21 @@ work, and duplicate application among cooperating local processes. They are a
 safety and idempotency protocol, not a sandbox against hostile code running as
 the same operating-system user.
 
+A token is never sent. Each exchange opens with the endpoint's challenge; the
+client answers with a keyed hash over the challenge, its own nonce and its
+request, and takes a success only from an answer that carries the matching
+hash. So a descriptor that has gone stale, with another process now on its
+port, costs a client nothing but a refusal, and a request seen once cannot be
+sent again. What protects a token is its length: make it with
+`SecureRandom.hex(32)`, not from a word, since anything that hears one exchange
+can try guesses against it at leisure. A session, a grant and their clients
+raise `ArgumentError` for a token shorter than 32 characters.
+
+An endpoint serves four clients at a time. When all four places are taken, a
+new client gets the place of the one that has waited longest without sending
+its request, so connections that say nothing cannot keep a peer out; a client
+whose request has arrived is always answered.
+
 ## Read-only observations
 
 The owner constructs an explicitly enabled `EO::Coordination::Session`, starts
@@ -106,6 +121,12 @@ explicit per-consumer schema. A peer first obtains a short-lived receiver ticket
 and then submits the same request. Reusing a request ID is an idempotent retry;
 changing its arguments is rejected.
 
+A grant keeps at most `capacity` receipts (32 unless set, 1,024 at most). A
+request that expired before the owner took it gives up its place to a new one.
+A request that ran keeps its receipt, so that its ID sent again is never run a
+second time: a grant that has run `capacity` requests answers
+`grant_capacity`, and the owner replaces it with a new grant.
+
 Transport workers only validate and reserve requests. The owning script takes
 work with `next_request(owner_tick:)`, performs its own local policy checks, and
 settles the receipt after the action. Logical outcome and cleanup completion
@@ -129,8 +150,9 @@ lost instead of converting it to success or failure. Omitting `cleanup` from
 4. Admit an operation separately from executing it; only the local owner acts.
 5. On reconnect, replacement, stale input, or an exception, withdraw readiness
    and reconcile any running receipt truthfully.
-6. In an owner-thread `ensure`, close grants, projections, and the session. Do
-   not duplicate Lich's Script child registry, teardown, or execution guards.
+6. In an `ensure` or in `before_dying`, close grants, projections, and the
+   session; `close` works from any thread, the one Lich runs `before_dying` on
+   included. Do not duplicate Lich's Script child registry, teardown, or execution guards.
 
 ## Verification
 

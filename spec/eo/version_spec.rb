@@ -23,7 +23,21 @@ RSpec.describe 'EO.require' do
     expect { EO.require('99.0.0') }.to raise_error(EO::VersionError, /older than 99.0.0/)
     expect(messages.first).to include('error')
     expect(messages.first.last).to include('needs libeo 99.0.0')
-    expect(messages.first.last).to include(';lich5-update --update-gem=elanthia-online/libeo')
+    expect(messages.first.last).to include('libeo/releases').and include('libeo install')
+  end
+
+  it 'names the updater command on a Lich that follows gem releases' do
+    stub_const('LICH_VERSION', '5.25.0')
+    expect { EO.require('99.0.0') }.to raise_error(EO::VersionError)
+    expect(messages.first.last).to include(';lich5-update --update-gem=elanthia-online/libeo').and include('--add-gem=elanthia-online/libeo')
+    expect(messages.first.last).not_to include('gem install')
+  end
+
+  it 'names the release page and the installer on a Lich that has no such command' do
+    stub_const('LICH_VERSION', '5.24.2')
+    expect { EO.require('99.0.0') }.to raise_error(EO::VersionError)
+    expect(messages.first.last).to include('libeo/releases').and include('libeo install')
+    expect(messages.first.last).not_to include('lich5-update')
   end
 
   it 'refuses a script built against a version no longer supported' do

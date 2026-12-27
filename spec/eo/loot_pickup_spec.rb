@@ -167,6 +167,27 @@ RSpec.describe EO::Loot::Pickup do
       expect(stow).to have_received(:make_room).with(ruby, disk: context.disk, full: true)
     end
 
+    it 'counts the disk full once it would not take the box moved aside' do
+      full.push('gem pouch', 'leather sack', 'first cloak')
+      settings[:use_disk] = true
+      context.disk = thing.new(id: '60', name: 'Nisugi')
+      context.disk_full = { 'Nisugi' => false }
+      allow(stow).to receive(:make_room).and_return(nil)
+      allow(stow).to receive(:refused?).with(context.disk).and_return(true)
+      pickup.drag(ruby)
+      expect(context.disk_full).to eq('Nisugi' => true)
+    end
+
+    it 'leaves the disk open when it took the box, or was not tried' do
+      full.push('gem pouch', 'leather sack', 'first cloak')
+      settings[:use_disk] = true
+      context.disk = thing.new(id: '60', name: 'Nisugi')
+      context.disk_full = { 'Nisugi' => false }
+      allow(stow).to receive(:make_room).and_return(nil)
+      pickup.drag(ruby)
+      expect(context.disk_full).to eq('Nisugi' => false)
+    end
+
     it 'does not make room for an item that is neither in hand nor on the floor' do
       full.push('gem pouch', 'leather sack', 'first cloak')
       allow(EO::Hands).to receive(:holding?).and_return(false)
@@ -410,10 +431,10 @@ RSpec.describe EO::Loot::Pickup do
       expect(pickup.loot(skin)).to be(true)
     end
 
-    it 'drags it itself when its bag and the default are full' do
+    it 'drags it itself when its bag and the default are full, and answers what the drag did' do
       stow.full['gem pouch'] = ['x']
       stow.full['leather sack'] = ['x']
-      expect(pickup.loot(thing_in_hand)).to be_nil
+      expect(pickup.loot(thing_in_hand)).to eq(:dragged)
       expect(dragged).to eq(['blue ruby'])
       expect(commands).to be_empty
     end

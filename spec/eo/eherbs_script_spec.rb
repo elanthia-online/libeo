@@ -24,6 +24,55 @@ RSpec.describe 'eherbs script' do
     end
   end
 
+  describe 'Utility.distill' do
+    let(:sent) { [] }
+
+    # A sack as each run makes it: not yet known to be a kit.
+    def new_sack(carried: true)
+      log = sent
+      sack = EO::Herbs::Sack.new(Struct.new(:id).new('10'))
+      sack.define_singleton_method(:carried?) { carried }
+      sack.define_singleton_method(:analyze!) do
+        log << :analyze
+        @survival_kit = true
+        @distiller = true
+      end
+      sack.define_singleton_method(:distill) { log << (@distiller && @survival_kit ? :point : :nothing) }
+      sack
+    end
+
+    def distill(sack, distiller: true)
+      mod = LicSource.module_with('eherbs.lic', :distill, within: 'Utility')
+      mod.const_set(:EHerbs, eherbs_double({ distiller: distiller }, sack))
+      mod.distill
+      sent
+    end
+
+    it 'analyzes a sack this run has not looked in, so the extractor is pointed' do
+      expect(distill(new_sack)).to eq(%i[analyze point])
+    end
+
+    it 'points it on every run, each with its own new sack' do
+      3.times { distill(new_sack) }
+      expect(sent).to eq(%i[analyze point] * 3)
+    end
+
+    it 'does not analyze a sack the run already has' do
+      sack = new_sack
+      sack.analyze!
+      sent.clear
+      expect(distill(sack)).to eq([:point])
+    end
+
+    it 'does not analyze a container that is not carried' do
+      expect(distill(new_sack(carried: false))).to eq([:nothing])
+    end
+
+    it 'does nothing with Use Distiller off' do
+      expect(distill(new_sack, distiller: false)).to be_empty
+    end
+  end
+
   describe 'Utility.determine_survival_kit' do
     let(:defaults) { EO::Herbs::Table::DEFAULT_DOSES }
 
@@ -204,6 +253,15 @@ RSpec.describe 'eherbs script' do
       it "sends #{line.inspect} to the #{branch} branch" do
         expect(reached(line)).to include(branch)
       end
+    end
+
+    # eherbs has had no debug lines since its work moved to the library.
+    it 'has the debug branch say so and save nothing, and the help not offer it' do
+      chain = self.class.find(self.class.source) { |n| n.is_a?(Prism::IfNode) && n.predicate.slice.end_with?('=~ /debug/') }
+      expect(chain.statements.slice).to include('no debug lines').and include('exit')
+      expect(chain.statements.slice).not_to include('save_setting')
+      help = LicSource.methods('eherbs.lic', :print_help, within: 'Msg')[:print_help]
+      expect(help).not_to include('debug')
     end
 
     it 'leaves the commands that do the work to the code after the chain' do

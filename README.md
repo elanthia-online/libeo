@@ -6,14 +6,16 @@ and reading the answers, hands and containers, looting, the bank and shops,
 herbs, the Adventurer's Guild, casting, and settings. Each script keeps only
 its own settings, command line and flow.
 
-Needs Lich 5.22.0 or later.
+The library needs Lich 5.22.0 or later. A script may need a newer one, and
+says which in its header: the scripts whose setup is a WebUI window (eloot,
+ebounty, ewaggle, eherbs, ecleanse) ask for Lich 5.26.0.
 
 **API docs:** https://elanthia-online.github.io/libeo/
 
 ## For players
 
-A script that needs libeo says so when it starts. On Lich 5.25.0 or later,
-add it once:
+A script that needs libeo and does not find it says so, with the command
+below. On Lich 5.25.0 or later, add it once:
 
 ```
 ;lich5-update --add-gem=elanthia-online/libeo
@@ -41,12 +43,18 @@ files a newer version no longer has.
 ## For script authors
 
 ```ruby
-Script.loadlib('libeo')   # once per session
-EO.require('0.62.5')      # the version the script was built against
+Script.loadlib('libeo')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.10')
+EO.require('0.65.10')
 ```
 
-`EO.require` stops the script with a clear message when the installed libeo
-is older, or too new for it. The library is `scripts/eo/`, one file per
+`Script.loadlib` loads libeo once a session and never again, so the second
+line runs it when the session's copy is older than the script was built
+against: that is what picks up a libeo updated while Lich was running.
+`EO.require` then stops the script with a clear message when the installed
+libeo is still older, or too new for it. The scripts here also say how to
+add libeo when `Script.loadlib` does not find it; copy that from any of
+them. The library is `scripts/eo/`, one file per
 subject, each opening with what it holds; the API docs have every module
 and method.
 
@@ -67,6 +75,26 @@ the glue the scripts share.
 Each is as it stands on the library. Where one behaves differently from its
 copy in `elanthia-online/scripts`, it is listed in
 [docs/behaviour-changes.md](docs/behaviour-changes.md).
+
+### Trying them during the beta
+
+The gem installs the library only. Until these versions replace the ones in
+`elanthia-online/scripts`, get a script by hand:
+
+1. Add libeo as above.
+2. Download the script from `scripts/` here and save it in Lich's
+   `scripts/custom/` folder (make the folder if it is not there).
+3. Run it as usual, `;eloot`. Lich says `custom/eloot active` when it is the
+   copy from `custom/` that started.
+
+It goes in `custom/` and not in `scripts/` because Lich's updater keeps
+`scripts/` in step with `elanthia-online/scripts`: at the next login it would
+put the released version back over a copy saved there, `ewaggle.lic` for
+everyone and any other script you track. Lich never writes to `custom/`, and
+runs a script from there ahead of one of the same name in `scripts/`.
+
+A copy in `custom/` does not update itself; download it again for a newer
+one. To go back to the released script, delete the copy.
 
 ## Developing
 

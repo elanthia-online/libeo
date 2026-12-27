@@ -47,6 +47,56 @@ RSpec.describe EO::Hands do
     it 'is :full on the refusal, the item still in hand' do
       expect(store_with(answer: ["It won't fit in the disk."], before: true, after: true)).to eq(:full)
     end
+
+    # A refusal is the answer whatever became of the item: each is tried
+    # with the item gone from the hand, which without the refusal is :stored.
+    # The first two lines are from the January 2026 logs; the others are the
+    # words the library looks for, the logs having none.
+    {
+      "You can't put something that you can't hold."                            => :unlootable,
+      'The <a exist="5" noun="spear">heavy spear</a> crumbles and decays away.' => :crumbled,
+      'The coffer crumbles into a pile of dust.'                                => :crumbled,
+      'Hey, that belongs to Someone!'                                           => :not_yours,
+      'That is not yours.'                                                      => :gone,
+      'Get what?'                                                               => :gone,
+      'I could not find what you were referring to.'                            => :gone,
+      'You are unable to handle the additional load.'                           => :gone
+    }.each do |line, outcome|
+      it "is :#{outcome} on \"#{line.gsub(/<[^>]+>/, '')}\", though the item is no longer in hand" do
+        expect(store_with(answer: [line], before: true, after: false)).to eq(outcome)
+        expect(sent).to eq(['_drag #5 #9'])
+      end
+    end
+
+    it 'opens a container that answered closed, tells the caller, and puts again' do
+      opened = []
+      answers = [["You can't put that in the disk.  It's closed!"], ['You put a scratched haon coffer in the disk.']]
+      held = [true, false]
+      allow(described_class).to receive(:holding?) { held.size > 1 ? held.shift : held.first }
+      allow(EO).to receive(:command) { |cmd, *| sent << cmd; answers.shift }
+      allow(EO).to receive(:result) { |cmd, *| sent << cmd; 'You open the disk.' }
+      stub_const('EO::Containers', Module.new { const_set(:OPEN, /open/) })
+      expect(described_class.store(disk, coffer, on_closed: ->(bag) { opened << bag.id })).to eq(:stored)
+      expect(sent).to eq(['_drag #5 #9', 'open #9', '_drag #5 #9'])
+      expect(opened).to eq(['9'])
+    end
+
+    it 'is :gone with nothing sent for no item or an empty hand' do
+      allow(EO).to receive(:command) { |cmd, *| sent << cmd; [] }
+      expect(described_class.store(disk, nil)).to eq(:gone)
+      expect(described_class.store(disk, Struct.new(:id, :name).new(nil, 'Empty'))).to eq(:gone)
+      expect(sent).to be_empty
+    end
+
+    it 'is :failed after five puts that leave the item in hand with no refusal' do
+      allow(described_class).to receive(:waitrt?)
+      stub_const('EO::Containers', Module.new do
+        const_set(:LOOK, /look/)
+        define_singleton_method(:ensure_open) { |_bag| nil }
+      end)
+      expect(store_with(answer: ['You fumble with the coffer.'], before: true, after: true)).to eq(:failed)
+      expect(sent).to eq(['_drag #5 #9'] * 5)
+    end
   end
 
   describe '.wear' do

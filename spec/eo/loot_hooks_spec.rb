@@ -349,6 +349,33 @@ RSpec.describe EO::Loot, '.build' do
     expect([context.disk, context.disk_full]).to eq([:late_disk, { 'Nisugi' => false }])
   end
 
+  context 'with a bag found full in an earlier room' do
+    before do
+      stub_const('Spell', Class.new { define_singleton_method(:[]) { |_name| Struct.new(:active?).new(true) } })
+      allow(pass).to receive(:say)
+      context.stow.full = { 'leather sack' => ['then', 1, 'iron chest(50)'] }
+    end
+
+    it 'still passes it over in the next room, as eloot does with Track Full Containers on' do
+      settings[:track_full_sacks] = true
+      pass.start
+      expect(context.stow.full.keys).to eq(['leather sack'])
+    end
+
+    it 'tries it again once told the bags were emptied' do
+      settings[:track_full_sacks] = true
+      pass.forget_full
+      pass.start
+      expect(context.stow.full).to be_empty
+    end
+
+    it 'tries every bag again each pass with Track Full Containers off' do
+      settings[:track_full_sacks] = false
+      pass.start
+      expect(context.stow.full).to be_empty
+    end
+  end
+
   it 'gives the floor and the pass libeo\'s own hands, which never pause' do
     expect(pass.instance_variable_get(:@hands)).to be_a(EO::Loot::Handler)
     expect(pass.instance_variable_get(:@floor)).to be_a(EO::Loot::Floor)

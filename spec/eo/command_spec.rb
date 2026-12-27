@@ -66,6 +66,24 @@ RSpec.describe 'EO.command and EO.result' do
       expect('...wait 12 seconds.').to match(EO::WAIT)
     end
 
+    # two lines from the January 2026 logs, as the game sent them
+    glued = [
+      %q(<dialogData id='encum'><progressBar id='encumlevel' value='0' text='None' top='5' left='-5' align='n' width='160' height='15'/><label id='encumblurb' value='You are not encumbered enough to notice.' top='10' left='0' align='n' width='160' height='50' justify='0' anchor_top='encumlevel'/></dialogData>...wait 1 seconds.),
+      %q(<dialogData id='expr'><label id='yourLvl' value='Level 100' top='0' left='0' align='n' width='160' height='15'/><progressBar id='mindState' value='100' text='must rest' top='45' left='3' align='n' width='160' height='15'/><progressBar id='nextLvlPB' value='100' text='43904921 experience' top='20' left='3' align='n' width='160' height='15'/></dialogData>...wait 1 seconds.)
+    ]
+
+    it 'is that line with the tags of an update the game put in front of it' do
+      expect(glued).to all(match(EO::WAIT))
+      expect(%q(<a exist="1" noun="Bob">Bob</a> says, "...wait 4 seconds.")).not_to match(EO::WAIT)
+      expect('<pushBold/>Bob<popBold/> mutters ...wait 4 seconds.').not_to match(EO::WAIT)
+    end
+
+    it 'has a command sent again when the refusal came behind such tags' do
+      @answers = [[glued.first], ['You glance through the sack.']]
+      expect(EO.command('look in #1', /glance/)).to eq(['You glance through the sack.'])
+      expect(sent).to eq(['look in #1'] * 2)
+    end
+
     it 'is not a roundtime line, nor those words inside other text' do
       expect('Roundtime: 4 sec.').not_to match(EO::WAIT)
       expect('Roundtime: Varies').not_to match(EO::WAIT)

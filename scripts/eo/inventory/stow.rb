@@ -30,6 +30,7 @@ module EO
       @added = Hash.new(0)
       @count = Hash.new(0)
       @at = {}
+      @refused = {}
       @opened = {}
     end
 
@@ -50,6 +51,8 @@ module EO
       @count = Hash.new(0)
       # where each box this pass moved or put on a disk is now, and the box
       @at = {}
+      # the containers that would not take a box moved to them this pass
+      @refused = {}
     end
 
     # @param item [GameObj]
@@ -219,6 +222,7 @@ module EO
       # in any other bag was not put there by a looting pass, and moving it
       # would use up room kept for boxes
       shuffled = [bags[:box], *overflow].compact
+      full ||= refused?(disk) if disk
       route(item).compact.select { |bag| shuffled.any? { |s| s.id == bag.id } }.reject { |bag| full?(bag) }.each do |bag|
         short = weight - room_in(bag).to_f
         next unless short.positive?
@@ -226,6 +230,8 @@ module EO
         # the snapshot still lists a box this pass already moved out
         boxes = boxes_in(bag)
         return bag if disk && heaviest_to_disk(bag, boxes, short, disk, full, shuffled)
+        # the disk has refused the box just now: it is full from here on
+        full ||= refused?(disk) if disk
 
         box = boxes.select { |c| c.total_weight >= short }.min_by(&:total_weight)
         next unless box
@@ -235,6 +241,13 @@ module EO
       end
       nil
     end
+
+    # Whether a container would not take a box moved to it this pass: a disk
+    # at its limit, or a bag with the room by weight and not by count.
+    #
+    # @param container [GameObj]
+    # @return [Boolean]
+    def refused?(container) = @refused.key?(container.id.to_s)
 
     # @param disk [GameObj]
     # @return [Integer] the boxes on a disk, with what this pass moved or
@@ -304,7 +317,7 @@ module EO
     # something else is never filled.
     def homes(shuffled, box)
       allowed = shuffled.map { |c| c.id.to_s }
-      containers.select { |c| allowed.include?(c.id.to_s) && room_in(c).to_f >= box.total_weight }
+      containers.select { |c| allowed.include?(c.id.to_s) && !refused?(c) && room_in(c).to_f >= box.total_weight }
     end
 
     # The heaviest box of a bag into the disk. How many boxes a disk takes
@@ -331,7 +344,9 @@ module EO
       move(heavy, bag, disk)
     end
 
-    # Move a box between two containers and count it.
+    # Move a box between two containers and count it. A box the next
+    # container refuses has left the first and is in a hand: it goes back
+    # where it came from, and the container that refused it is remembered.
     #
     # @return [Boolean] whether it went in
     def move(box, from, to)
@@ -339,7 +354,13 @@ module EO
       into = GameObj[to.id.to_s]
       moving = GameObj[box.id.to_s]
       return false unless into && moving
-      return false unless Hands.store(into, moving, loose: false) == :stored
+      result = Hands.store(into, moving, loose: false)
+      unless result == :stored
+        @refused[to.id.to_s] = true if result == :full
+        back = GameObj[from.id.to_s]
+        Hands.store(back, moving, loose: false) if back && Hands.holding?(moving)
+        return false
+      end
 
       @added[to.id] += box.total_weight
       @added[from.id] -= box.total_weight

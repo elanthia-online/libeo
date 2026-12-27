@@ -10,10 +10,20 @@
           game: Gemstone
           tags: bounty, adventure's guild, advguild, bounties
       required: Lich >= 5.26.0
-       version: 2.0.0
+       version: 2.0.3
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v2.0.3 (2026-11-30)
+    - fix: ;ebounty setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window while
+      Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
+  v2.0.2 (2026-11-30)
+    - fix: a script that needs libeo says how to add it when libeo is not
+      installed; it ended on "script library not found: libeo" and a backtrace
+  v2.0.1 (2026-11-30)
+    - fix: with Keep Hunting and Pause for Experience both on (the setup window allows one, the
+      command line both), a finished task stops the hunt once the mind is full, as before the
+      move to libeo; the hunt never stopped for the turn-in
   v2.0.0 (2026-11-30)
     - carries the changes of the WebUI setup pull request (elanthia-online/scripts#2579)
     - needs Lich 5.26.0 or later; the setup window is a Lich WebUI page
@@ -250,9 +260,16 @@
 # A libeo loaded earlier in this Lich session may be older than this script
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
-Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.62.4')
-EO.require('0.62.4')
+begin
+  Script.loadlib('libeo')
+rescue LoadError => e
+  raise unless e.message.start_with?('script library not found')
+
+  Lich::Messaging.msg('error', "ebounty needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
+  exit
+end
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
+EO.require('0.65.3')
 Script.require_lich_version!
 
 require 'yaml'
@@ -291,9 +308,10 @@ module EBounty
   end
 
   def self.settings_cli_notice
-    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+    case EO::Settings.missing_window(:ListSettingsForm)
+    when :lich
       EBounty.msg("info", " Setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich.")
-    elsif !(defined?(Lich::WebUI) && Lich::WebUI.respond_to?(:presentation_enabled?) && Lich::WebUI.presentation_enabled?)
+    when :no_gui
       EBounty.msg("info", " There is no setup window while Lich runs with --no-gui.")
     else
       EBounty.msg("info", " The setup window is not available.")
@@ -1496,7 +1514,9 @@ module EBounty
         mind_needed: EBounty.data.settings[:exp_pause] ? fried : 100,
         count_mind: [fried, 100].min,
         extra_skin: EBounty.data.settings[:extra_skin].to_i,
-        keep_hunting: EBounty.data.settings[:keep_hunting] ? true : false
+        # with Pause for Experience on, the rule completes on the mind alone, as it always has:
+        # a mind at 101% is saturated, which Keep Hunting would never let complete
+        keep_hunting: EBounty.data.settings[:keep_hunting] && !EBounty.data.settings[:exp_pause] ? true : false
       )
       UserVars.op['bounty_eval'] = %q{EBounty.data.bounty_rule.complete?(bounty_text: checkbounty, mind_percent: @CORRECT_PERCENT_MIND.to_i, bandit: $bigshot_bandits ? true : false, saturated: checkmind == 'saturated', cooldown: Effects::Cooldowns.to_h.include?('Next Bounty'), containers: EBounty.data.containers, npcs: GameObj.npcs, hidden: hidden?)}
 

@@ -40,6 +40,34 @@ RSpec.describe EO::Wander do
     expect(described_class.hostile?(guard)).to be(false)
   end
 
+  describe '.step' do
+    it 'keeps out of the rooms it is told to avoid, outside the Confluence' do
+      asked = []
+      described_class.define_singleton_method(:checkroom) { '[Old Logging Road]' }
+      allow(EO).to receive(:wander) { |visited, avoid:| (asked << [visited, avoid]) && true }
+      expect(described_class.step([1, 2], avoid: %w[7 9])).to be(true)
+      expect(asked).to eq([[[1, 2], %w[7 9]]])
+    ensure
+      described_class.singleton_class.remove_method(:checkroom)
+    end
+
+    it 'takes the Confluence its own way, by the map in Prime' do
+      described_class.define_singleton_method(:checkroom) { '[Elemental Confluence]' }
+      stub_const('XMLData', Struct.new(:game).new('GSIV'))
+      allow(EO).to receive(:wander)
+      allow(described_class::Confluence).to receive(:mapped_step)
+      allow(described_class::Confluence).to receive(:turning_step)
+      expect(described_class.step([1])).to be(true)
+      expect(described_class::Confluence).to have_received(:mapped_step).with([1])
+      XMLData.game = 'GSF'
+      described_class.step([1])
+      expect(described_class::Confluence).to have_received(:turning_step).once
+      expect(EO).not_to have_received(:wander)
+    ensure
+      described_class.singleton_class.remove_method(:checkroom)
+    end
+  end
+
   describe 'Confluence' do
     it 'moves a landmark here, clears it when gone, and leaves it otherwise' do
       c = described_class::Confluence

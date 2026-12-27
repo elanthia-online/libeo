@@ -2,6 +2,7 @@
 
 require 'date'
 require 'fileutils'
+require 'monitor'
 require 'yaml'
 
 module EO
@@ -16,6 +17,23 @@ module EO
     def self.available?(form = :SettingsForm)
       defined?(Lich::WebUI) && Lich::WebUI.respond_to?(:presentation_enabled?) && Lich::WebUI.presentation_enabled? &&
         Lich::WebUI.const_defined?(form, false) ? true : false
+    end
+
+    # The Lich that first opens WebUI windows. Earlier ones carry the WebUI's
+    # code and never switch it on.
+    WEBUI_LICH = '5.26.0'
+
+    # Why Lich cannot open a setup window, for what a script tells the player.
+    #
+    # @param form [Symbol] the Lich::WebUI form class the window is built on
+    # @return [Symbol, nil] :lich when this Lich is older than WEBUI_LICH or
+    #   has not the form; :no_gui when it has both and its windows are off;
+    #   nil when a window can open
+    def self.missing_window(form = :SettingsForm)
+      return nil if available?(form)
+
+      old = !defined?(LICH_VERSION) || Gem::Version.new(LICH_VERSION) < Gem::Version.new(WEBUI_LICH)
+      old || !(defined?(Lich::WebUI) && Lich::WebUI.const_defined?(form, false)) ? :lich : :no_gui
     end
 
     # The character's profile file for a script: <data>/<game>/<character>/<script>.yaml.
@@ -33,6 +51,11 @@ module EO
     # What libeo holds, by script: read from the files when libeo loads, and
     # replaced whenever the script loads or saves its own.
     @held ||= {}
+
+    # One save at a time. Every script is a thread of the one Lich, and two
+    # saving a profile together would write and rename the same temporary
+    # file, so one of them ended on Errno::ENOENT.
+    @saving ||= Monitor.new
 
     # Read every e-script's profile into memory. libeo.lic calls this when
     # it loads.
@@ -142,7 +165,9 @@ module EO
     def self.load_profile(script, name: Char.name)
       path = profile_path(script, name: name)
       settings = File.exist?(path) ? read_file(path) : nil
-      hold(script, settings) if name == Char.name
+      # Lich's name for the character is empty until the login is done: no
+      # profile found then is nobody's, and is not held as this character's
+      hold(script, settings) if name == Char.name && !name.to_s.empty?
       settings
     end
 
@@ -153,7 +178,8 @@ module EO
     # A profile's contents. A file that cannot be read (cut short, garbage,
     # not settings) is moved aside to <name>.bad with a warning that names
     # it, and reads as no profile, so the script starts on its defaults and
-    # the player's old settings are kept in the .bad file.
+    # the player's old settings are kept in the .bad file. One set aside
+    # earlier is left as it is: the next goes to .bad.2, and so on.
     #
     # @api private
     # @return [Hash, nil]
@@ -170,6 +196,8 @@ module EO
     # @return [nil]
     def self.set_aside(path, why)
       bad = "#{path}.bad"
+      taken = 1
+      bad = "#{path}.bad.#{taken += 1}" while File.exist?(bad)
       begin
         File.rename(path, bad)
         notify("#{path} could not be read (#{why}); moved to #{bad}, starting on the defaults")
@@ -216,11 +244,25 @@ module EO
     # @return [String] the file written
     def self.save_profile(script, settings)
       path = profile_path(script)
-      FileUtils.mkdir_p(File.dirname(path))
       settings = plain(settings)
-      write_file(path, settings.to_yaml)
-      hold(script, settings)
+      @saving.synchronize do
+        FileUtils.mkdir_p(File.dirname(path))
+        write_file(path, settings.to_yaml)
+        hold(script, settings)
+      end
       path
+    end
+
+    # Change what a profile holds and save it, as one step: for a profile
+    # more than one script writes, where a save of what was read a moment
+    # ago would undo what another script saved since.
+    #
+    # @param script [String]
+    # @yieldparam settings [Hash] what is saved now (frozen); {} with no profile
+    # @yieldreturn [Hash] what to save
+    # @return [String] the file written
+    def self.update_profile(script)
+      @saving.synchronize { save_profile(script.to_s, yield(read(script) || {})) }
     end
   end
 end

@@ -6,9 +6,19 @@
           game: Gemstone
           tags: dispel, unpoison, undisease, disarmed, effects
       required: Lich >= 5.26.0
-       version: 3.0.0
+       version: 3.0.3
 
   Improvements:
+  v3.0.3  (2026-11-30)
+    - fix: ;ecleanse setup on Lich 5.25.0 says it needs Lich 5.26.0; it said there is no window
+      while Lich runs with --no-gui, which was not why. Needs libeo 0.65.3
+  v3.0.2  (2026-11-30)
+    - fix: a script that needs libeo says how to add it when libeo is not
+      installed; it ended on "script library not found: libeo" and a backtrace
+  v3.0.1  (2026-11-30)
+    - fix: poisoned or diseased while stunned or webbed, the stun or web is broken first; the
+      cure was tried first, 114 or 113 cast over and over for as long as the stun lasted.
+      Needs libeo 0.62.6
   v3.0.0  (2026-11-30)
     - carries the changes from the WebUI pull request (elanthia-online/scripts#2588)
     - needs Lich 5.26.0 for ;ecleanse setup; the command line still runs on Lich 5.22.0 and newer
@@ -212,9 +222,16 @@
 # A libeo loaded earlier in this Lich session may be older than this script
 # needs; load it again unless the one loaded is new enough.
 # Script.loadlib loads libeo once a session; a copy older than this script needs is run again
-Script.loadlib('libeo')
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.50.0')
-EO.require('0.50.0')
+begin
+  Script.loadlib('libeo')
+rescue LoadError => e
+  raise unless e.message.start_with?('script library not found')
+
+  Lich::Messaging.msg('error', "ecleanse needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
+  exit
+end
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
+EO.require('0.65.3')
 # The header asks Lich 5.26.0 for the setup window; the command line runs on 5.22.0
 Script.require_lich_version!('5.22.0')
 
@@ -953,6 +970,26 @@ module Ecleanse
     end
   end
 
+  # What is wrong now and the action for each, in the order they are seen to.
+  # A list, not a Hash: two conditions true at once would be one key. The
+  # stun and the web come first, so a cure is not tried while one of them
+  # still holds the character.
+  def self.conditions
+    [
+      [checkstunned, :remove_stun],
+      [checkwebbed || checkbound, :remove_web_bound],
+      [EO::Cleanse::Afflictions.poisoned?, :remove_poison],
+      [checkdisease, :remove_disease],
+      [EO::Cleanse::Afflictions.grounded?, :remove_grounded],
+      [EO::Cleanse::Afflictions.magical?, :remove_magical],
+      [Ecleanse.data.cloud, :dispel_cloud],
+      [Ecleanse.data.globe, :avoid_globe],
+      [Ecleanse.data.runestone, :avoid_runestone],
+      [Ecleanse.data.web, :avoid_webs],
+      [Ecleanse.data.settings[:determination] && EO::Cleanse.sigil_wounds?, :determination]
+    ]
+  end
+
   def self.main_loop
     loop do
       while Ecleanse.data.event_stack.any?
@@ -974,23 +1011,8 @@ module Ecleanse
       Ecleanse.data.runestone = EO::Cleanse::Hazards.runestone(bad)
       Ecleanse.data.web = EO::Cleanse::Hazards.web(bad)
 
-      # A list, not a Hash: two conditions true at once would be one key.
-      conditions = [
-        [EO::Cleanse::Afflictions.poisoned?, :remove_poison],
-        [checkdisease, :remove_disease],
-        [checkstunned, :remove_stun],
-        [checkwebbed || checkbound, :remove_web_bound],
-        [EO::Cleanse::Afflictions.grounded?, :remove_grounded],
-        [EO::Cleanse::Afflictions.magical?, :remove_magical],
-        [Ecleanse.data.cloud, :dispel_cloud],
-        [Ecleanse.data.globe, :avoid_globe],
-        [Ecleanse.data.runestone, :avoid_runestone],
-        [Ecleanse.data.web, :avoid_webs],
-        [Ecleanse.data.settings[:determination] && EO::Cleanse.sigil_wounds?, :determination]
-      ]
-
       # Add events if conditions are met
-      conditions.each do |condition, event|
+      Ecleanse.conditions.each do |condition, event|
         Ecleanse.data.event_stack << event if condition && !Ecleanse.data.event_stack.include?(event)
       end
 
@@ -1006,7 +1028,7 @@ module Ecleanse
 
   case Script.current.vars[0]
   when /^setup$/i
-    if !(defined?(Lich::API) && Lich::API.respond_to?(:webui_page))
+    if EO::Settings.missing_window == :lich
       respond %q( Ecleanse setup needs Lich 5.26.0 or later (Lich's WebUI). Please update Lich; the command-line options still work (;ecleanse help).)
     elsif !Ecleanse::Setup.available?
       respond ' Ecleanse setup has no window while Lich runs with --no-gui; the command-line options still work (;ecleanse help).'

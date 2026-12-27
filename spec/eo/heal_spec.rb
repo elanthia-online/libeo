@@ -33,6 +33,48 @@ RSpec.describe EO::Herbs::Heal do
     stub_const('Lich::Messaging', Module.new { define_singleton_method(:msg) { |*| nil } })
   end
 
+  # The names are the herb table's own.
+  describe '.find' do
+    let(:leaf) { item.new('1', 'some acantha leaf', 'leaf') }
+    let(:tincture) { item.new('2', 'tincture of acantha', 'tincture') }
+    let(:stem) { item.new('3', 'some aloeas stem', 'stem') }
+    let(:yaba) { item.new('4', 'yabathilium fruit', 'fruit') }
+
+    def contents(*all)
+      { all: all, edible: all & [leaf, stem, yaba], drinkable: all & [tincture] }
+    end
+
+    def found(type, held, **choices)
+      described_class.find(held, type, described_class::Policy.new(**choices))
+    end
+
+    it 'takes a plant before a potion, and a potion first when the policy says so' do
+      held = contents(tincture, leaf)
+      expect(found('blood', held)).to eq(leaf)
+      expect(found('blood', held, use_potions: true)).to eq(tincture)
+      expect(found('blood', contents(leaf, tincture), use_potions: true)).to eq(tincture)
+    end
+
+    it 'takes the other form when the preferred one has nothing for the type' do
+      expect(found('blood', contents(stem, tincture))).to eq(tincture)
+      expect(found('blood', contents(leaf), use_potions: true)).to eq(leaf)
+    end
+
+    it 'takes the herb for the type asked, and nothing when there is none' do
+      held = contents(leaf, stem)
+      expect(found('major head wound', held)).to eq(stem)
+      expect(found('minor head wound', held)).to be_nil
+    end
+
+    it 'takes yabathilium for blood only when the policy says so, and only for blood' do
+      held = contents(leaf, stem, yaba)
+      expect(found('blood', held, use_yaba: true)).to eq(yaba)
+      expect(found('blood', held)).to eq(leaf)
+      expect(found('major head wound', held, use_yaba: true)).to eq(stem)
+      expect(found('blood', contents(leaf), use_yaba: true)).to eq(leaf)
+    end
+  end
+
   describe '.dose' do
     it 'is done when there is nothing to treat' do
       expect(described_class.dose(sack: sack, policy: policy)).to eq([:done, nil])

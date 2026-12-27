@@ -120,10 +120,10 @@ module EO
               result = pour_into(item, bundle)
               full = true if result =~ /You can/
             else
-              result = dothis('bundle', /Carefully|If you|Try as|You can't|That is not an herb you can bundle/i)
+              result = dothistimeout('bundle', 5, /Carefully|If you|Try as|You can't|That is not an herb you can bundle/i)
               if result =~ /If you/
                 full = true
-              elsif result =~ /Try as|You can't|That is not an herb you can bundle/
+              elsif result.nil? || result =~ /Try as|You can't|That is not an herb you can bundle/
                 dothistimeout("measure ##{item.id}", 2, /^The .*? left/)
                 sack.store(item)
                 ignore << item.id

@@ -48,8 +48,13 @@ floor = EO::Loot::Floor.new(context, hands: hands, command: command, result: res
                                      unlootable: unlootable, toss: toss)
 skin = -> { EO::Skinning::Pass.new(context, corpses: GameObj.dead.to_a, hands: hands, ensure_items: ensure_items) }
 pass = EO::Loot::Pass.new(context, floor: floor, hands: hands, corpses: -> { GameObj.dead.to_a }, skin: skin,
-                                   stance: stance, coin_hand: -> {}, return_hands: -> { hands.return_hands })
+                                   stance: stance, coin_hand: -> {}, return_hands: -> { hands.return_hands },
+                                   ready: -> { EO::Loot::Hooks.disks(context) })
 ```
+
+`ready` runs as each pass starts. `EO::Loot::Hooks.disks` sets `context.disk` and
+`context.disk_full` from the disks in the room then. Without it the context has no
+disk, and a box never goes to one, whatever `use_disk` says.
 
 Then, either `pass.run` for the whole pass, or a step at a time:
 
@@ -93,16 +98,23 @@ eloot's own are in `scripts/eloot.lic`, under the name given.
 | `ensure_items` | find the listed skinning weapon or sheath again when the lists changed | `ELoot.ensure_items` |
 | `say`, `save` | show a message; write the settings back after something was learned | `ELoot.msg`, `ELoot.save_profile` |
 
-A hook the script has no use for can be a Proc that does nothing: `coin_hand` is
-eloot's weightless-coin-container handling, and `ensure_items` can be left out when
-Lich's READY list is trusted.
+A hook the script has no use for can be a Proc that does nothing, but it has to be
+given: `coin_hand: -> {}` (it is eloot's weightless-coin-container handling), and
+`ensure_items: ->(**) {}` when Lich's READY list is trusted.
 
 ## What the caller decides
 
 - **A full pack.** eloot pauses and tells the player. The Handler never does: its
   `single_drag` answers `:full` (nothing has room) or `:no_default` (no default bag is
-  set), and the pass says `:no_room` when an item is still in a hand after a step. A
+  set), and the pass says `:no_room`, with the item in `last`, when an item is still in
+  a hand after a step or was refused where it lay (too heavy for every bag, every bag
+  known full, or no default bag). A
   hunting script can rest, drop the item, or stop the pass.
+- **When the bags have been emptied.** A bag that refused an item is passed over from
+  then on, for as long as the pass is kept, as eloot does with Track Full Containers
+  on. `;eloot sell` clears eloot's own record, not the pass's: call `pass.forget_full`
+  after selling. With Track Full Containers off (`track_full_sacks`), a pass from
+  `EO::Loot.build` tries every bag again each time it starts.
 - **A hand that cannot be used.** eloot ends the script. The Handler's `drag` answers
   `:crippled` (neither hand is usable) or `:overloaded` (the item cannot be picked up).
 - **A skinning tool put away.** eloot notes it for its room recovery
@@ -119,5 +131,5 @@ Lich's READY list is trusted.
   (which takes everything at once) is one step.
 - A group member's floating disk is not counted here (its capacity is not known): a box goes in it
   until the game refuses it.
-- `:no_room` is seen from the hands. A pass that keeps going after one will try to
-  free a hand again, and be told `:full` again.
+- A pass that keeps going after `:no_room` with the item in a hand will try to free
+  that hand again, and be told `:full` again.

@@ -166,8 +166,16 @@ module EO
           elsif !(resources.wander_to_wrack && wrack_elsewhere(wracking, punishment))
             # someone who might not like it is watching; wait for mana instead
             return :bail if resources.bail
+            Lich::Messaging.msg('info', 'waiting for mana: someone here would see Sign of Wracking...')
             wait_until { mana_for?(spell, n, resources) }
           end
+        elsif punishment.active?
+          # the sign is not used under Council Punishment, whatever spirit
+          # there is: only mana, or the punishment's end, changes anything
+          fput 'release' unless checkprep == 'None'
+          return :bail if resources.bail
+          Lich::Messaging.msg('info', 'waiting for mana: no Sign of Wracking under Council Punishment...')
+          wait_until { mana_for?(spell, n, resources) || !punishment.active? }
         else
           fput 'release' unless checkprep == 'None'
           return :bail if resources.bail
@@ -333,10 +341,11 @@ module EO
     # Summon bread and leave it on the ground for someone else.
     #
     # @param resources [Resources]
+    # @param check [Proc, nil] see summon_bread
     # @return [void]
-    def drop_bread(resources = Resources.new)
+    def drop_bread(resources = Resources.new, check: nil)
       empty_hand
-      bread = summon_bread(resources)
+      bread = summon_bread(resources, check: check)
       if bread
         3.times do
           break unless Hands.holding?(bread)

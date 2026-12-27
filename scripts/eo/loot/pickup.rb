@@ -50,7 +50,10 @@ module EO
         # Nowhere had the room: move a box aside to make some, once, and try again
         disk = settings[:use_disk] ? @context.disk : nil
         refused = @context.disk_full[Char.name] ? true : false
-        return drag(item, phase: phase, room_made: true) if !room_made && at_hand?(item) && stow.make_room(item, disk: disk, full: refused)
+        made = !room_made && at_hand?(item) && stow.make_room(item, disk: disk, full: refused)
+        # a disk that would not take the box moved aside is full, as when it refuses one from the floor
+        @context.disk_full[Char.name] = true if disk && stow.refused?(disk)
+        return drag(item, phase: phase, room_made: true) if made
 
         :no_room
       end
@@ -142,10 +145,7 @@ module EO
         bag ||= StowList.stow_list[:default]
         bag = nil if stow.full?(bag)
 
-        unless bag
-          @hands.single_drag(item)
-          return
-        end
+        return @hands.single_drag(item) unless bag
 
         lines = @command.call("loot ##{item.id}", @context.put_regex)
 
