@@ -191,6 +191,52 @@ RSpec.describe 'eherbs script' do
     end
   end
 
+  # ;eherbs in <container> with buying on looks in the own herbsack before
+  # the herbalist; what it takes from there goes back there.
+  describe 'the own herbsack' do
+    let(:herbsack) { EO::Herbs::Sack.new(Struct.new(:id, :name).new('20', 'leather herb satchel')) }
+    let(:named) { EO::Herbs::Sack.new(Struct.new(:id, :name).new('30', 'wooden bench')) }
+
+    def eherbs(data, in_use)
+      mod = LicSource.module_with('eherbs.lic', :own_sack, :herbs_from, :stow_used)
+      mod.class_variable_set(:@@data, data)
+      mod.class_variable_set(:@@own_sack, nil)
+      mod.define_singleton_method(:sack) { in_use }
+      mod
+    end
+
+    before do
+      satchel = herbsack
+      allow(EO::Herbs::Sack).to receive(:find) { |name| name == 'satchel' ? satchel : raise(EO::Guild::Error, 'none') }
+    end
+
+    it 'is the herbsack while another container is in use' do
+      expect(eherbs({ herb_container: 'satchel' }, named).own_sack).to equal(herbsack)
+    end
+
+    it 'is nothing when the herbsack is the one in use, none is set, or it cannot be found' do
+      expect(eherbs({ herb_container: 'satchel' }, herbsack).own_sack).to be_nil
+      expect(eherbs({ herb_container: '' }, named).own_sack).to be_nil
+      expect(eherbs({ herb_container: 'gone' }, named).own_sack).to be_nil
+    end
+
+    it 'puts a herb taken from the herbsack back there, and the rest in the container in use' do
+      leaf = Struct.new(:id).new('7')
+      other = Struct.new(:id).new('8')
+      mod = eherbs({ herb_container: 'satchel', used_herbs: %w[7 8], start_room: nil }, named)
+      mod.herbs_from['7'] = herbsack
+      stub_const('GameObj', Module.new do
+        define_singleton_method(:right_hand) { leaf }
+        define_singleton_method(:left_hand) { other }
+      end)
+      allow(herbsack).to receive(:put_back)
+      allow(named).to receive(:put_back)
+      mod.stow_used
+      expect(herbsack).to have_received(:put_back).with(leaf)
+      expect(named).to have_received(:put_back).with(other)
+    end
+  end
+
   # The chain of if/elsif on the command line near the end of the script.
   # Only each branch's test is evaluated, against a stand-in Script and the
   # script's own var_names hash literal; no branch body runs.

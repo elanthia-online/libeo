@@ -102,14 +102,16 @@ module EO
                            ranged_only: policy.ranged_only)
       end
 
-      # Put the herbs taken out earlier back in the sack before another is
-      # reached for: a hand stays free, and the weapon stays where it is.
+      # Put the herbs taken out earlier back before another is reached for: a
+      # hand stays free, and the weapon stays where it is. Each goes back to
+      # the sack it came from.
       #
       # @param sack [Sack]
       # @param used [Array<String>] ids of the herbs taken out
+      # @param from [Hash{String => Sack}] herbs that came from another sack (the fallback)
       # @return [void]
-      def put_back(sack, used)
-        [GameObj.right_hand, GameObj.left_hand].select { |i| i.id && used.include?(i.id) }.each { |herb| sack.put_back(herb) }
+      def put_back(sack, used, from = {})
+        [GameObj.right_hand, GameObj.left_hand].select { |i| i.id && used.include?(i.id) }.each { |herb| (from[herb.id] || sack).put_back(herb) }
       end
 
       # One herb for the next wound: in hand, from the sack, or bought; the
@@ -122,24 +124,34 @@ module EO
       # @param used [Array<String>] ids of herbs taken out, for the driver to put back; grown here
       # @param buy [Proc, nil] given a type, buys it and returns the item in hand, or nil
       # @param before_sack [Proc, nil] run before the sack is reached for (a walk back to it)
+      # @param fallback [Sack, nil] the character's own herbsack, when another
+      #   container is in use: looked in before buying a type the one in use lacks
+      # @param from [Hash{String => Sack}] herbs taken from the fallback, by id; grown here
       # @return [Array(Symbol, String)] the outcome and the type: :done (nothing
       #   to treat, type nil), :dosed, :missing (no herb for it; skipped from
       #   now on), :must_take (no_get but the herb has to be picked up), or
       #   :enough (the game refused more from here)
-      def dose(sack:, policy:, skip: [], used: [], buy: nil, before_sack: nil)
+      def dose(sack:, policy:, skip: [], used: [], buy: nil, before_sack: nil, fallback: nil, from: {})
         type = next_type(policy, skip: skip)
         return [:done, nil] if type.nil?
 
         drinkable = false
         herb = [GameObj.right_hand, GameObj.left_hand].find { |i| Table.cures?(i.name, type) }
-        if herb.nil? && [Wounds.leftArm, Wounds.rightArm].min < 3
+        arms = [Wounds.leftArm, Wounds.rightArm].min < 3
+        if herb.nil? && arms
           before_sack&.call
-          put_back(sack, used)
+          put_back(sack, used, from)
           herb = find(sack.contents, type, policy)
           drinkable = sack.take(herb) if herb && !(policy.no_get && !Table.drinkable?(herb.name))
         end
-        if herb.nil? && buy && policy.buy_missing && !policy.blood_only && type !~ /poison|disease/
-          put_back(sack, used)
+        buying = buy && policy.buy_missing && !policy.blood_only && type !~ /poison|disease/
+        # the container in use has none: the herbsack before the herbalist
+        if herb.nil? && buying && arms && fallback && (herb = find(fallback.contents, type, policy))
+          from[herb.id] = fallback
+          drinkable = fallback.take(herb)
+        end
+        if herb.nil? && buying
+          put_back(sack, used, from)
           herb = buy.call(type)
           drinkable = herb && Table.drinkable?(herb.name)
         end
@@ -151,7 +163,7 @@ module EO
 
         cast_spells(policy)
         used << herb.id unless used.include?(herb.id)
-        command = if policy.no_get
+        command = if policy.no_get && !from.key?(herb.id)
                     "eat #{herb.noun}"
                   else
                     drinkable || Table.drinkable?(herb.name) ? "drink my #{herb.noun}" : "eat my #{herb.noun}"
@@ -175,12 +187,15 @@ module EO
       # @param used [Array<String>] ids of herbs taken out, for the driver to put back; grown here
       # @param buy [Proc, nil] given a type, buys it and returns the item in hand, or nil
       # @param before_sack [Proc, nil] run before the sack is reached for (a walk back to it)
+      # @param fallback [Sack, nil] the own herbsack, looked in before buying (see dose)
+      # @param from [Hash{String => Sack}] herbs taken from the fallback, by id; grown here
       # @return [Result]
-      def use(sack:, policy:, used: [], buy: nil, before_sack: nil)
+      def use(sack:, policy:, used: [], buy: nil, before_sack: nil, fallback: nil, from: {})
         skip = []
         missing = []
         loop do
-          outcome, type = dose(sack: sack, policy: policy, skip: skip, used: used, buy: buy, before_sack: before_sack)
+          outcome, type = dose(sack: sack, policy: policy, skip: skip, used: used, buy: buy, before_sack: before_sack,
+                               fallback: fallback, from: from)
           case outcome
           when :done then break
           when :missing then missing << type

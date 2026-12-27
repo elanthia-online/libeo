@@ -25,7 +25,7 @@ run in the game.**
 The upstream side of the first five is the open WebUI pull request for each,
 since that is the version these were built from, and not the script a player
 has today: see the next section for what differs from that. #72 brought in
-the commits those PRs gained after the copy. The library is libeo 0.65.14. Its own PRs
+the commits those PRs gained after the copy. The library is libeo 0.65.15. Its own PRs
 are #1-#43, #50, #53 and #60; libeo 0.46.0 to 0.51.0 arrived with #54 to #59, and this file
 is #61. The fixes that came out of reviewing the stack are #62 and the PRs after it.
 

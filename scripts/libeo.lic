@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.14')
-    EO.require('0.65.14')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.15')
+    EO.require('0.65.15')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,14 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.14
+       version: 0.65.15
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.15 (2026-12-26)
+    - feature: EO::Herbs::Heal.dose and .use take fallback:, the own herbsack, and from:. When the
+      container in use lacks a type and it would be bought, the herbsack is looked in first; a herb from
+      there goes back there, and is eaten from the hand under no_get (as upstream eherbs 2.2.2)
   v0.65.14 (2026-12-26)
     - bugfix: EO::Herbs::Sack.matching(name), the containers a typed name stands for (the noun, the whole
       name, the end of the name, then its words in order). Sack.find and Sack.named use it, so the herbsack
