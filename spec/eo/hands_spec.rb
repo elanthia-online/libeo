@@ -128,4 +128,46 @@ RSpec.describe EO::Hands do
       expect(described_class.wear(Struct.new(:id, :name).new(nil, 'Empty'))).to eq(:cant)
     end
   end
+
+  # A scripted shield or sheath answers READY and STORE in words of its own;
+  # the hands line ends the wait for it, and three seconds at the most.
+  describe 'the READY list' do
+    let(:targe) { Struct.new(:id, :name).new('7', 'steel targe') }
+    let(:sent) { [] }
+
+    before do
+      lists = { shield: targe }
+      stub_const('ReadyList', Module.new do
+        define_singleton_method(:ready_list) { lists }
+        define_singleton_method(:store_list) { {} }
+      end)
+      allow(described_class).to receive(:sleep)
+    end
+
+    def answering(&holding)
+      allow(EO).to receive(:command) { |cmd, regex, **opts| sent << [cmd, regex, opts]; [] }
+      allow(described_class).to receive(:holding?, &holding)
+    end
+
+    it 'readies with no pause once the hand holds it, waiting at most 3 seconds for the hands line' do
+      answering { true }
+      expect(described_class.ready(:shield, targe)).to be(true)
+      expect(sent).to eq([['ready shield', described_class::GET, { timeout: 3, end_pattern: described_class::HAND_DONE }]])
+      expect(described_class).not_to have_received(:sleep)
+    end
+
+    it 'stores with no pause once the hand has let it go, waiting at most 3 seconds for the hands line' do
+      answering { false }
+      expect(described_class.stow_ready(:shield, targe)).to be(true)
+      expect(sent).to eq([['store shield', described_class::PUT, { timeout: 3, end_pattern: described_class::HAND_DONE }]])
+      expect(described_class).not_to have_received(:sleep)
+    end
+
+    it 'tries again when the hand has not changed' do
+      held = [false, false, true]
+      answering { held.shift }
+      expect(described_class.ready(:shield, targe)).to be(true)
+      expect(sent.size).to eq(2)
+    end
+  end
 end

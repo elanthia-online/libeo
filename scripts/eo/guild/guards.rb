@@ -48,7 +48,7 @@ module EO
             end
             empty_hands unless carrying
             carrying = holding = true
-            EO.result("_drag ##{item.id} right", Tables::GET_RESULT)
+            EO.command("_drag ##{item.id} right", Tables::GET_RESULT, timeout: 3, end_pattern: Hands::HAND_DONE)
           end
 
           guards.each do |guard|

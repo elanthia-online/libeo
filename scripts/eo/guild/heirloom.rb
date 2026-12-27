@@ -54,10 +54,10 @@ module EO
             EO.settle
 
             if checkright
-              EO.result("stow ##{GameObj.right_hand.id}", Tables::PUT_RESULT)
+              EO.command("stow ##{GameObj.right_hand.id}", Tables::PUT_RESULT, timeout: 3, end_pattern: Hands::HAND_DONE)
             elsif (found = GameObj.loot.find { |obj| obj.name =~ /#{Regexp.escape(item)}/ })
-              EO.result("_drag ##{found.id} right", Tables::GET_RESULT)
-              EO.result("stow ##{found.id}", Tables::PUT_RESULT)
+              EO.command("_drag ##{found.id} right", Tables::GET_RESULT, timeout: 3, end_pattern: Hands::HAND_DONE)
+              EO.command("stow ##{found.id}", Tables::PUT_RESULT, timeout: 3, end_pattern: Hands::HAND_DONE)
             end
             loot.call if GameObj.loot.length.positive?
             fill_hands

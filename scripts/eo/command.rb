@@ -17,13 +17,14 @@ module EO
   # @param silent [Boolean, nil] hide the answer from the client
   # @param quiet [Boolean] hide the command from the client
   # @param timeout [Numeric, nil] seconds to wait for the answer, nil for Lich's default
+  # @param end_pattern [Regexp] where the answer ends (Lich's default is the prompt)
   # @return [Array<String>] the answer's lines
-  def self.command(command, regex, silent: nil, quiet: false, timeout: nil)
+  def self.command(command, regex, silent: nil, quiet: false, timeout: nil, end_pattern: /<prompt/)
     stop = Regexp.union(regex, WAIT)
     opts = { silent: silent, quiet: quiet }
     opts[:timeout] = timeout if timeout
     loop do
-      lines = Lich::Util.issue_command(command, stop, **opts)
+      lines = Lich::Util.issue_command(command, stop, end_pattern, **opts)
       return lines unless lines.any? { |line| line.match?(WAIT) }
       # settle, not a bare waitrt?: its sleeps are where a script's guarded
       # sleep comes in (eloot's room cleanup checks its lease there)

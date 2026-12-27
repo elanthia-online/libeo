@@ -11,7 +11,7 @@ RSpec.describe 'EO.command and EO.result' do
     spec = self
     log = sent
     util = Module.new do
-      define_singleton_method(:issue_command) { |cmd, _regex, **| log << cmd; spec.instance_variable_get(:@answers).shift }
+      define_singleton_method(:issue_command) { |cmd, _regex, *_end, **| log << cmd; spec.instance_variable_get(:@answers).shift }
     end
     stub_const('Lich::Util', util)
     w = waits

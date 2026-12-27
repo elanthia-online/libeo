@@ -7,8 +7,8 @@
   against and the library refuses a mismatch loudly:
 
     Script.loadlib('libeo')
-    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.12')
-    EO.require('0.65.12')
+    Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.13')
+    EO.require('0.65.13')
 
   This file only loads the library. The library itself is scripts/eo/, one file per
   concern; each file opens with what it holds, and the API docs list them all.
@@ -18,10 +18,15 @@
           game: Gemstone
           tags: library, utility, eo
       required: Lich >= 5.22.0
-       version: 0.65.12
+       version: 0.65.13
 
   Version Control:
   Major_change.feature_addition.bugfix
+  v0.65.13 (2026-12-26)
+    - bugfix: READY, STORE and the guild's drags and stows end at the game's hands line (a hand took
+      something, or was left empty) and wait 3 seconds at most. A scripted weapon, shield, sheath or herb
+      container answers in words of its own, and each one waited out the full timeout (as upstream eloot
+      2.15.2 and ebounty 1.12.11). EO.command takes end_pattern:
   v0.65.12 (2026-12-26)
     - feature: EO::Guild::TaskPolicy takes escort_types, the escort trips wanted; reject? hands back an
       escort whose route is not among them (as upstream ebounty 1.12.10)
