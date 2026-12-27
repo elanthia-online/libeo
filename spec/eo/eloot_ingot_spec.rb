@@ -20,7 +20,7 @@ module ElootIngotSpec
     found.slice
   end
 
-  Thing = Struct.new(:id, :name, :noun)
+  Thing = Struct.new(:id, :name, :noun, :contents)
 end
 
 RSpec.describe 'eloot and a gold ingot that will not fit' do
@@ -32,6 +32,7 @@ RSpec.describe 'eloot and a gold ingot that will not fit' do
   let(:log) { [] }
   let(:refused) { [] }
   let(:ignored) { [] }
+  let(:sell_keep_counts) { [] }
   let(:sack) do
     thing.new('50', 'gem pouch', 'pouch')
   end
@@ -39,10 +40,12 @@ RSpec.describe 'eloot and a gold ingot that will not fit' do
   let(:eloot) do
     spec = self
     mod = Module.new
-    data = Struct.new(:silver_breakdown, :sell_exclude_regex, :put_regex).new(Hash.new(0), /dull/, /put/)
+    data = Struct.new(:silver_breakdown, :sell_exclude_regex, :put_regex, :sell_keep_counts, :sell_keep_items)
+                 .new(Hash.new(0), /dull/, /put/, sell_keep_counts, {})
     mod.define_singleton_method(:data) { data }
     mod.define_singleton_method(:go2) { |place| spec.log << [:go2, place] }
     mod.define_singleton_method(:silver_check) { 0 }
+    mod.define_singleton_method(:msg) { |**| nil }
     mod.define_singleton_method(:in_hand?) { |obj| spec.hands.values.any? { |h| h.id && h.id == obj.id } }
     mod.define_singleton_method(:silver_deposit) { |*args, **kw| spec.log << [:deposit, args, kw] }
     mod.define_singleton_method(:set_selling_containers) { |type:| type == 'gem' ? [spec.sack] : [] }
@@ -54,6 +57,7 @@ RSpec.describe 'eloot and a gold ingot that will not fit' do
     gobj = Module.new
     gobj.define_singleton_method(:right_hand) { spec.hands[:right] }
     gobj.define_singleton_method(:left_hand) { spec.hands[:left] }
+    gobj.define_singleton_method(:inv) { [] }
     inventory = Module.new
     inventory.define_singleton_method(:drag) do |item|
       side = spec.hands.find { |_, held| held.id.nil? }&.first
@@ -78,9 +82,10 @@ RSpec.describe 'eloot and a gold ingot that will not fit' do
     # a method read in as text sees only its own module's constants
     %i[Room GameObj Inventory ELoot].each { |name| sell.const_set(name, mod.const_get(name)) }
     sell.const_set(:Sell, sell)
-    %i[handle_ingot sell_stored_ingots sell_stored_ingot stow_held_note].each do |name|
+    %i[handle_ingot sell_stored_ingots sell_stored_ingot stow_held_note protect_keep_counts known_possessions].each do |name|
       sell.module_eval(ElootIngotSpec.method_source(name))
     end
+    %i[sell_excluded? counted_sell_excluded?].each { |name| mod.module_eval("def self.#{ElootIngotSpec.method_source(name).delete_prefix('def self.')}") }
     mod
   end
 
@@ -122,6 +127,19 @@ RSpec.describe 'eloot and a gold ingot that will not fit' do
     ignored << '4'
     eloot::Sell.handle_ingot(stuck)
     expect(log.map(&:first)).to eq(%i[go2 sell deposit go2])
+  end
+
+  # sell_exclude "2 gold ingot": two of the stored ingots are kept and the third
+  # sells with the stuck one (as upstream 2.15.0). The stuck ingot is sold first,
+  # so it is no longer held when the stored ones are counted.
+  context 'when a counted exclusion keeps two gold ingots' do
+    let(:sell_keep_counts) { [{ count: 2, regex: /\bgold ingot\b/, text: '2 gold ingot' }] }
+    let(:stored) { %w[2 4 5].map { |id| thing.new(id, 'gold ingot', 'ingot') } }
+
+    it 'sells the stuck ingot and only the excess stored ingot' do
+      eloot::Sell.handle_ingot(stuck)
+      expect(log.select { |entry| entry.first == :sell }.map { |entry| entry[1] }).to eq(%w[1 5])
+    end
   end
 
   it 'stows a note the shop paid with' do
