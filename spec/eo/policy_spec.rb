@@ -3,6 +3,7 @@
 require_relative 'eo_helper'
 require_relative '../../scripts/eo/guild/tables'
 require_relative '../../scripts/eo/guild/policy'
+require_relative '../../scripts/eo/guild/escort'
 
 RSpec.describe EO::Guild::TaskPolicy do
   let(:fake_task) { Struct.new(:type, :requirements, :action, keyword_init: true) }
@@ -54,6 +55,35 @@ RSpec.describe EO::Guild::TaskPolicy do
     expect(loot_only.reject?(task(:heirloom, action: 'search'))).to eq('heirloom search tasks are not wanted')
     expect(described_class.new(types: %w[heirloom_search]).reject?(task(:heirloom, action: 'loot'))).to eq('heirloom loot tasks are not wanted')
     expect(described_class.new(types: %w[culling]).reject?(task(:heirloom_assignment))).to be_nil
+  end
+
+  describe 'an escort' do
+    let(:escort_task) { Struct.new(:type, :requirements, :action, :start, :destination, keyword_init: true) }
+
+    def escort(start, destination)
+      escort_task.new(type: :escort, requirements: {}, start: start, destination: destination)
+    end
+
+    it 'is handed back when its route is not one of the selected escort routes' do
+      policy = described_class.new(escort_types: %w[landing_to_icemule])
+      expect(policy.reject?(escort('the area just inside the North Gate', 'Icemule Trace'))).to be_nil
+      expect(policy.reject?(escort('the area just inside the North Gate', "Ta'Vaalor")))
+        .to eq("Escort to Ta'Vaalor is not a selected escort route")
+    end
+
+    it 'is handed back when its route is not one the tables know' do
+      policy = described_class.new(escort_types: %w[landing_to_icemule])
+      expect(policy.reject?(escort('a place nobody knows', 'Icemule Trace'))).to match(/not a selected escort route/)
+    end
+
+    it 'is not checked by route when no escort routes were given' do
+      expect(described_class.new.reject?(escort('the area just inside the North Gate', "Ta'Vaalor"))).to be_nil
+    end
+
+    it 'is handed back for its type first when escorts are not wanted' do
+      policy = described_class.new(types: %w[culling], escort_types: %w[landing_to_icemule])
+      expect(policy.reject?(escort('the area just inside the North Gate', 'Icemule Trace'))).to eq('escort tasks are not wanted')
+    end
   end
 
   it 'names the boosted type to ask for, or nothing for Any' do
