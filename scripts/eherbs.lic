@@ -14,7 +14,12 @@
               game: Gemstone
               tags: healing, herbs
           requires: Lich >= 5.26.0
-           version: 3.0.4
+           version: 3.0.5
+  3.0.5 (2026-12-26)
+    - fix: ;eherbs set herbsack accepting a name that eherbs then matched to a different container, or to
+      none, when it ran; setting it, the herbsack lookup and ;eherbs in <container> now pick the container
+      the same way (a name that is only the start of a word, like back for a backpack, is no longer
+      accepted). As upstream 2.2.2. Needs libeo 0.65.14
   3.0.4 (2026-11-30)
     - fix: ;eherbs debug says eherbs has no debug lines; it went on switching a setting
       that has shown nothing since 2.6.0, and the help still offered it
@@ -194,8 +199,8 @@ rescue LoadError => e
   Lich::Messaging.msg('error', "eherbs needs libeo, which is not installed. On Lich 5.25.0 or later add it with ;lich5-update --add-gem=elanthia-online/libeo; before that, see https://github.com/elanthia-online/libeo")
   exit
 end
-Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.3')
-EO.require('0.65.3')
+Script.run('libeo') if Gem::Version.new(::EO::VERSION) < Gem::Version.new('0.65.14')
+EO.require('0.65.14')
 
 module EHerbs
   @@data ||= nil
@@ -1418,10 +1423,7 @@ module EHerbs
       old_herbsack = EHerbs.data[:herb_container]
       if vars[3]
         name = vars[3..-1].join(' ')
-        obj_list = GameObj.inv.find_all { |obj| obj.noun == name }
-        obj_list = GameObj.inv.find_all { |obj| obj.name == name } if obj_list.empty?
-        obj_list = GameObj.inv.find_all { |obj| obj.name =~ /\b#{Regexp.escape(name)}$/i } if obj_list.empty?
-        obj_list = GameObj.inv.find_all { |obj| obj.name =~ /\b#{name.split(' ').collect { |n| Regexp.escape(n) }.join(".*\\b")}/i } if obj_list.empty?
+        obj_list = EO::Herbs::Sack.matching(name)
 
         if obj_list.empty?
           echo "error: failed to find a container in your inventory by the name of \"#{name}\""

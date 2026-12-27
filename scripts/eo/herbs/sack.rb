@@ -78,13 +78,37 @@ module EO
       # @return [String] the container as Lich shows it
       def to_s = @obj.to_s
 
+      # Worn containers a typed name stands for, by the first of these that
+      # finds any: the noun, the whole name, the end of the name, then its
+      # words in order as whole words. Setting the herbsack, finding it, and
+      # a container named on the command line all use it, so the container a
+      # setting was accepted for is the one that gets used.
+      #
+      # @param name [String]
+      # @return [Array<GameObj>]
+      def self.matching(name)
+        name = name.to_s
+        # Lookarounds and not \b: a typed word may start or end in punctuation ("small, battered").
+        words = name.split(' ').map { |n| Regexp.escape(n) }.join('(?!\w).*(?<!\w)')
+        [
+          ->(o) { o.noun == name },
+          ->(o) { o.name == name },
+          ->(o) { o.name =~ /\b#{Regexp.escape(name)}$/i },
+          ->(o) { o.name =~ /(?<!\w)#{words}(?!\w)/i }
+        ].each do |rule|
+          found = GameObj.inv.find_all(&rule)
+          return found unless found.empty?
+        end
+        []
+      end
+
       # The container named in the settings, from the inventory.
       #
       # @param name [String]
       # @return [Sack]
       # @raise [Guild::Error] when the inventory has no such container
       def self.find(name)
-        obj = GameObj.inv.find { |o| o.name =~ /\b#{Regexp.escape(name.to_s)}\b/i }
+        obj = matching(name).first
         raise Guild::Error, "unable to find container \"#{name}\" in your inventory" if obj.nil?
         new(obj)
       end
@@ -97,7 +121,7 @@ module EO
       # @return [Sack]
       # @raise [Guild::Error] when nothing by that name is here
       def self.named(name, preposition: 'in')
-        obj = GameObj.inv.find { |o| o.name =~ /\b#{Regexp.escape(name)}\b/i }
+        obj = matching(name).first
         return new(obj, preposition: preposition) if obj
         obj = (GameObj.room_desc.to_a + GameObj.loot.to_a).find { |o| o.name =~ /#{Regexp.escape(name)}/i }
         raise Guild::Error, "not able to find a #{name}" if obj.nil?

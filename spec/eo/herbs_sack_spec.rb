@@ -42,6 +42,44 @@ RSpec.describe EO::Herbs::Sack do
     it 'does not take part of a word for the word' do
       inventory(backpack)
       expect { described_class.find('pack') }.to raise_error(EO::Guild::Error, /unable to find container "pack"/)
+      expect { described_class.find('back') }.to raise_error(EO::Guild::Error, /unable to find container "back"/)
+    end
+
+    # ;eherbs set herbsack accepts a name by .matching, so the herbsack it
+    # finds at run time has to be the same container.
+    describe '.matching' do
+      let(:kit) { item.new(id: '11', name: 'herb kit', noun: 'kit') }
+      let(:satchel) { item.new(id: '12', name: 'leather herb satchel', noun: 'satchel') }
+      let(:battered) { item.new(id: '13', name: 'small, battered pouch', noun: 'pouch') }
+
+      it 'takes the noun before a word of another name' do
+        inventory(satchel, kit)
+        expect(described_class.matching('kit')).to eq([kit])
+        expect(described_class.find('kit').obj).to eq(kit)
+      end
+
+      it 'takes the end of a name before its words anywhere' do
+        inventory(kit, satchel)
+        expect(described_class.matching('herb satchel')).to eq([satchel])
+        expect(described_class.find('herb satchel').obj).to eq(satchel)
+      end
+
+      it 'takes the words of a name in order, whole, even beside punctuation' do
+        inventory(battered, backpack)
+        expect(described_class.matching('small, battered')).to eq([battered])
+        expect(described_class.matching('leather backpack')).to eq([backpack])
+        expect(described_class.matching('battered small')).to eq([])
+      end
+
+      it 'answers every container a name fits, for the caller to refuse' do
+        inventory(kit, item.new(id: '14', name: 'herb kit', noun: 'kit'))
+        expect(described_class.matching('kit').size).to eq(2)
+      end
+
+      it 'finds a carried container by the name .named is given, before the room' do
+        inventory(satchel)
+        expect(described_class.named('herb satchel').obj).to eq(satchel)
+      end
     end
 
     it 'finds a container in the room when the inventory has none, with its preposition' do
